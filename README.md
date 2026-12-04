@@ -3,6 +3,8 @@
 > **选星之后，如何保证一段时间内通信不出问题？**  
 > 本项目是大学计算机网络实验项目 **PAPH（Predictive Handover for LEO Satellite-Terrestrial Networks）** 的完整 Python 离散时间仿真实现，涵盖**数据—计算—执行三层架构**、**四大执行期保障机制**、**四级兜底阶梯**以及**基线对照 / 消融 / 故障注入 / 实时性预算**验证体系。
 
+**多终端研究报告与工作台**：[阅读 PDF](reports/paired-handover/report.pdf) · [编辑 Word](reports/paired-handover/report.docx) · [图源、配对数据和启动说明](reports/README.md) · [论文与开源设计取舍](references/report-edition.md)。新版单独评估多终端争用；下文的原单终端仿真、脚本和 `results/` 保持原样，两套结果不合并排名。
+
 ---
 
 ## 一、核心思想与系统架构

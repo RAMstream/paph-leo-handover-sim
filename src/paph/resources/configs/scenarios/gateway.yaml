@@ -1,0 +1,4 @@
+scenario_id: gateway
+scenario:
+  gateway_id: GW-North
+  gateway_capacity_bps: 5000000.0

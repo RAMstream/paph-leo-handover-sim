@@ -1,0 +1,3 @@
+scenario_id: hotspot
+scenario:
+  hotspot_fraction: 0.75

@@ -1,0 +1,8 @@
+{
+  "source_url": "https://github.com/skyfielders/python-skyfield/tree/1.55/skyfield/tests",
+  "retrieved_utc": null,
+  "sha256": "a2c95da338cd8ac78ae7999070ea7e3aab04496a515a9fe37ce5918a641393ca",
+  "license": "MIT",
+  "license_file": "LICENSE",
+  "description": "Extracted from the installed Skyfield 1.55 distribution, not a live download. test_satellite_events.py: ANIK F-1R, PALAPA D, Swift. test_io_parsing.py: ISS (ZARYA) in sample_celestrak_text. Names are unpadded and line endings are LF; orbital element lines are unchanged. Original acquisition times unknown. These are mixed historical spacecraft for input tests, not the Starlink research dataset."
+}

@@ -1,0 +1,88 @@
+duration_s: 600.0
+dt_sim: 0.5
+dt_plan: 5.0
+horizon_steps: 12
+candidate_limit: 6
+seed: 42
+phase_s: 0.0
+scenario_id: nominal
+orbit_dataset_id: synthetic
+
+sites:
+  - {id: site-01, lat_deg: 39.9042, lon_deg: 116.4074}
+  - {id: site-02, lat_deg: 40.1042, lon_deg: 116.4074}
+  - {id: site-03, lat_deg: 39.9042, lon_deg: 116.6074}
+  - {id: site-04, lat_deg: 39.7042, lon_deg: 116.2074}
+terminals:
+  - {id: UE-001, site_id: site-01, traffic_profile: &standard {critical_bps: 64000, normal_bps: 1000000}}
+  - {id: UE-002, site_id: site-02, traffic_profile: *standard}
+  - {id: UE-003, site_id: site-03, traffic_profile: *standard}
+  - {id: UE-004, site_id: site-04, traffic_profile: *standard}
+  - {id: UE-005, site_id: site-01, traffic_profile: *standard}
+  - {id: UE-006, site_id: site-02, traffic_profile: *standard}
+  - {id: UE-007, site_id: site-03, traffic_profile: *standard}
+  - {id: UE-008, site_id: site-04, traffic_profile: *standard}
+  - {id: UE-009, site_id: site-01, traffic_profile: *standard}
+  - {id: UE-010, site_id: site-02, traffic_profile: *standard}
+  - {id: UE-011, site_id: site-03, traffic_profile: *standard}
+  - {id: UE-012, site_id: site-04, traffic_profile: *standard}
+  - {id: UE-013, site_id: site-01, traffic_profile: *standard}
+  - {id: UE-014, site_id: site-02, traffic_profile: *standard}
+  - {id: UE-015, site_id: site-03, traffic_profile: *standard}
+  - {id: UE-016, site_id: site-04, traffic_profile: *standard}
+  - {id: UE-017, site_id: site-01, traffic_profile: *standard}
+  - {id: UE-018, site_id: site-02, traffic_profile: *standard}
+  - {id: UE-019, site_id: site-03, traffic_profile: *standard}
+  - {id: UE-020, site_id: site-04, traffic_profile: *standard}
+  - {id: UE-021, site_id: site-01, traffic_profile: *standard}
+  - {id: UE-022, site_id: site-02, traffic_profile: *standard}
+  - {id: UE-023, site_id: site-03, traffic_profile: *standard}
+  - {id: UE-024, site_id: site-04, traffic_profile: *standard}
+  - {id: UE-025, site_id: site-01, traffic_profile: *standard}
+  - {id: UE-026, site_id: site-02, traffic_profile: *standard}
+  - {id: UE-027, site_id: site-03, traffic_profile: *standard}
+  - {id: UE-028, site_id: site-04, traffic_profile: *standard}
+  - {id: UE-029, site_id: site-01, traffic_profile: *standard}
+  - {id: UE-030, site_id: site-02, traffic_profile: *standard}
+  - {id: UE-031, site_id: site-03, traffic_profile: *standard}
+  - {id: UE-032, site_id: site-04, traffic_profile: *standard}
+gateways:
+  - {id: GW-North, lat_deg: 40.2, lon_deg: 116.8, capacity_bps: 100000000, base_terrestrial_ms: 8.0}
+  - {id: GW-East, lat_deg: 31.2, lon_deg: 121.5, capacity_bps: 100000000, base_terrestrial_ms: 14.0}
+  - {id: GW-West, lat_deg: 34.3, lon_deg: 108.9, capacity_bps: 100000000, base_terrestrial_ms: 16.0}
+resources:
+  bandwidth_hz: 5000000.0
+  snr_threshold_db: 5.5
+  min_elev_deg: 25.0
+constellation:
+  num_planes: 36
+  sats_per_plane: 24
+  altitude_km: 550.0
+  inclination_deg: 53.0
+  dataset_path: null
+execution:
+  confirm_delay_s: 0.5
+  mbb_hit_s: 0.035
+  bbm_hit_s: 0.5
+  dwell_s: 10.0
+  mode: mbb
+planning:
+  risk_quantile: 0.9
+  fairness_enabled: true
+  model_mbb_overlap: true
+  budget_mode: research
+  # Criteria order: delay, switch count, airtime, empirical loss.
+  ahp_pairwise:
+    - [1, 2, 1.5, 0.5]
+    - [0.5, 1, 0.8, 0.33]
+    - [0.67, 1.25, 1, 0.4]
+    - [2, 3, 2.5, 1]
+scenario:
+  start_fraction: 0.4
+  end_fraction: 0.6
+  traffic_multiplier: 1.0
+  rain_site_id: null
+  rain_attenuation_db: 0.0
+  gateway_id: null
+  gateway_capacity_bps: null
+  hotspot_fraction: 0.0
