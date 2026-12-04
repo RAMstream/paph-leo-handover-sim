@@ -1,5 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
-import { Callout, InlineLoading, Tag } from '@carbon/react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Callout, InlineLoading, Popover, PopoverContent, Tag } from '@carbon/react';
 import { ArrowLeft, Information } from '@carbon/icons-react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -7,15 +7,32 @@ import { get, type Catalog, type RunItem, type RunStatus } from './client';
 import './workflow.css';
 
 export function ContextInfo({ label, heading, children }: { label: string; heading: ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+  const [source, setSource] = useState<'hover' | 'focus' | 'touch' | null>(null);
+  const open = source !== null;
+  const pointer = useRef('');
   const id = useId();
-  return <div className="context-info">
-    <div className="context-info-heading">{heading}
-      <button type="button" aria-label={label} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: KeyboardEvent) => { if (event.key === 'Escape') setSource(null); };
+    document.addEventListener('keydown', dismiss);
+    return () => document.removeEventListener('keydown', dismiss);
+  }, [open]);
+  return <div className="context-info">{heading}
+    <Popover autoAlign align="bottom" highContrast dropShadow={false} className="cds--tooltip" open={open}
+      onRequestClose={() => setSource(null)}
+      onPointerEnter={e => { if (e.pointerType === 'mouse') setSource(current => current ?? 'hover'); }}
+      onPointerLeave={e => { if (e.pointerType === 'mouse') setSource(current => current === 'hover' ? null : current); }}>
+      <button type="button" className="context-info-trigger" aria-label={label} aria-describedby={id}
+        onFocus={() => setSource(current => current ?? 'focus')}
+        onPointerDown={e => { pointer.current = e.pointerType; }}
+        onClick={e => {
+          if (e.detail === 0) setSource('focus');
+          else if (pointer.current === 'touch' || pointer.current === 'pen') setSource(current => current === 'touch' ? null : 'touch');
+        }}>
         <Information size={18} aria-hidden="true"/>
       </button>
-    </div>
-    <div id={id} className="context-info-body" hidden={!open}>{children}</div>
+      <PopoverContent className="cds--tooltip-content"><span className="context-info-text" role="tooltip" id={id}>{children}</span></PopoverContent>
+    </Popover>
   </div>;
 }
 

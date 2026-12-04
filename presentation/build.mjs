@@ -86,7 +86,7 @@ function readStory(md, e, facts) {
     const clock = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
     const start = elapsed;
     elapsed += duration[i] ?? 0;
-    const timing = i < 10 ? `预计 ${duration[i]} 秒｜${clock(start)}–${clock(elapsed)}` : '问答备用｜不计入 12 分钟主讲';
+    const timing = i < 10 ? `预计 ${duration[i]} 秒｜${clock(start)}–${clock(elapsed)}` : '问答备用';
     return {id: i + 1, title, notes: `${timing}\n\n${body}\n\n证据：${ids[i]}`};
   });
 }
@@ -109,7 +109,7 @@ async function main() {
     await applyTheme(deck, theme);
     await writeFile(spec, JSON.stringify({charts, headFontFace: theme.headFontFace, bodyFontFace: theme.bodyFontFace}));
     await py([join(here, 'finish_ooxml.py'), deck, spec]);
-    await writeFile(talk, '# 多终端容量竞争下的星地切换｜讲稿\n\n主讲 720 秒；演示 420 秒；提问 480 秒；缓冲 120 秒。时间为安排，并非排练测量。\n\n' +
+    await writeFile(talk, '# 多终端容量竞争下的星地切换｜讲稿\n\n时间安排：主讲 720 秒；演示 420 秒；提问 480 秒；缓冲 120 秒。\n\n' +
       pages.map(p => `## ${String(p.id).padStart(2, '0')}　${p.title}\n\n${p.notes}\n`).join('\n'));
     const finalTalk = join(parent, 'talk.md');
     await link(talk, finalTalk); // Same filesystem. Never overwrite an earlier deck or speaker notes.

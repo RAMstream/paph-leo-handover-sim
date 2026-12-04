@@ -104,7 +104,7 @@ async function preflight() {
 }
 async function setup(page, proof) {
   await page.goto('/');
-  await page.getByRole('button',{name:'模型边界说明'}).click();
+  await page.getByRole('button',{name:'模型边界说明'}).focus();
   await expect(page.getByText(/轨道来自合成星座或冻结 TLE/)).toBeVisible();
   await page.getByRole('navigation',{name:'主导航'}).getByRole('link',{name:'新建实验'}).click();
   await page.getByLabel('实验场景').selectOption(inputs.scenario_id);
@@ -180,7 +180,7 @@ async function replay(page,run,proof) {
     if (items.length) { failure=items[0]; policy=candidate; break; }
   }
   if (!failure) {
-    source='已保存回放：tiny 验证场景（非现场故障）'; runId=proof.fixtureId; failure=proof.failure; policy='strongest_signal';
+    source='已保存回放：tiny 双站验证场景'; runId=proof.fixtureId; failure=proof.failure; policy='strongest_signal';
     await page.goto(`/runs/${runId}`); await page.getByRole('tab',{name:'切换回放'}).click();
     await expect(page.getByText('已保存回放',{exact:true})).toBeVisible();
   }

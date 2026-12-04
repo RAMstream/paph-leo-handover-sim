@@ -43,8 +43,8 @@ function Comparisons({report,catalog}: {report:ComparisonReport;catalog:Catalog}
     {!complete && <p role="status" className="rs-warning">基准结果不完整。</p>}
     <section className="rs-evidence-strip" aria-label="完整集记录"><p>完整集记录</p><dl>{([['失败实例',report.failures.cases],['失败策略',report.failures.policies],['计时失败',report.failures.timings],['未执行计时',report.failures.timings_not_run]] as const).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{measure(value)}</dd></div>)}</dl></section>
     <section className="rs-section"><ContextInfo label="配对统计方法与指标定义" heading={<h2>配对差与置信区间</h2>}>
-      <p>绝对差为比较策略减对照；相对差为均值差除以对照均值，对照均值为零时未定义。按外生种子块重采样 {measure(report.bootstrap.resamples)} 次，统计种子为 {report.bootstrap.seed}。总体先在各个种子内对场景等权平均。</p>
-      <p>满足率为终端交付量除以生成量。p10 为有需求终端满足率的线性第 10 百分位，Jain 指数衡量这些终端之间的公平性。关键损失统计已丢弃的关键 bit，待交付量单列。有效吞吐按模拟评分秒数计算，单向时延按已交付 bit 加权。未服务时长取中断区间并集，部分服务不足时长单列，分原因时长可重叠。</p>
+      绝对差为比较策略减对照；相对差为均值差除以对照均值，分母为零时未定义。总体在每个种子内对场景等权平均，按外生种子块重采样 {measure(report.bootstrap.resamples)} 次（种子 {report.bootstrap.seed}）。
+      <br/>在有需求的终端中，取各终端满足率（交付量 / 生成量）的第 10 百分位为 p10，并据满足率计算 Jain 公平指数。关键损失计已丢弃的关键 bit，待交付量另列。吞吐按评分时长计算，时延按交付 bit 加权。未服务时长取中断区间并集，各原因可重叠；部分服务不足另计。
     </ContextInfo>
       <p>筛选范围：配对统计与实例明细。总体判据使用完整集。</p>
       <div className="rs-toolbar">

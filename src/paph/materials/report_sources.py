@@ -1,4 +1,4 @@
-"""Portable reading edition: only cited numerical sources and the observed UI, not the store."""
+"""Portable reading edition with the cited numerical sources and observed UI."""
 from os.path import relpath
 from pathlib import Path
 from shutil import copyfile
@@ -62,7 +62,7 @@ def copy_report_sources(stage: Path, project: Path, benchmarks: Path, ui_dir: Pa
         rel = entry['path']
         copy(ui_dir, rel, 'ui/' + rel, original + '/' + rel, entry['sha256'])
 
-    write_json(sources / 'manifest.json', {'schema_version': 1, 'scope': 'cited report sources, not full runs', 'files': records})
+    write_json(sources / 'manifest.json', {'schema_version': 1, 'scope': 'cited report sources', 'files': records})
     return {origin: 'sources/' + e['path'] for origin, e in records.items()} | {'sources/manifest.json': 'sources/manifest.json'}
 
 

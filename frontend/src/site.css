@@ -61,11 +61,12 @@ body { min-inline-size: 20rem; font: 400 1rem/1.5 var(--sans); }
 .warning-box, .error-box { margin-block: .5rem 1rem; padding: .875rem 1rem; border-inline-start: 3px solid var(--cds-support-warning); background: var(--panel); overflow-wrap: anywhere; }
 .error-box { border-color: var(--danger); }
 .text-action { margin-inline-start: .75rem; padding: .25rem; border: 0; background: transparent; color: var(--accent); font: inherit; text-decoration: underline; }
-.context-info { min-inline-size: 0; max-inline-size: 100%; }
-.context-info-heading { display: flex; align-items: center; gap: .375rem; }
-.context-info-heading button { flex: none; display: grid; place-items: center; inline-size: 2rem; block-size: 2rem; padding: 0; border: 0; background: transparent; color: var(--cds-icon-secondary); }
-.context-info-heading button:hover, .context-info-heading button[aria-expanded="true"] { background: var(--cds-layer-hover-01); color: var(--cds-link-primary); }
-.context-info-body { margin-block: .5rem; padding-inline-start: .75rem; border-inline-start: 2px solid var(--cds-border-subtle-01); color: var(--cds-text-secondary); font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.context-info { display: flex; align-items: center; gap: .375rem; min-inline-size: 0; max-inline-size: 100%; }
+.context-info > .cds--popover-container { flex: none; }
+.context-info-trigger { display: grid; place-items: center; inline-size: 2rem; block-size: 2rem; padding: 0; border: 0; background: transparent; color: var(--cds-icon-secondary); }
+.context-info-trigger:hover, .context-info .cds--popover--open > button { background: var(--cds-layer-hover-01); color: var(--cds-link-primary); }
+.context-info .cds--tooltip-content { max-inline-size: min(20rem, 65vi); font-family: var(--sans); }
+.context-info-text { display: block; line-height: 1.5; text-align: start; }
 @media (min-width: 42rem) { :root { --gutter: 1.5rem; } }
 @media (min-width: 66rem) { :root { --gutter: 2rem; } }
 @media (min-width: 82rem) { :root { --gutter: 3rem; } }

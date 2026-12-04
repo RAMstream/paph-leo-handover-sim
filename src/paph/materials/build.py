@@ -65,7 +65,7 @@ def _demo(project, benchmarks, ui_dir, evidence, stage):
     guide = member(project, 'presentation/demo-guide.md').read_text(encoding='utf-8').rstrip()
     lines = [guide, '', '## 本次实际操作记录', '',
              f"60 s / 8 UE 在线运行 `{rehearsal['run_id']}`；已保存的确认失败示例 `{rehearsal['fixture_run_id']}`。",
-             f"浏览器操作、下载及 CLI 校验共 {rehearsal['wall_s']:.1f} s；这是技术操作排练，不是讲稿朗读计时。", '',
+             f"浏览器操作、文件下载与 CLI 校验合计 {rehearsal['wall_s']:.1f} s。", '',
              '| 阶段 | 实测操作耗时（s） |', '|---|---:|',
              *(f"| {i}. {step['name']} | {step['elapsed_s']:.2f} |" for i, step in enumerate(rehearsal['steps'], 1)), '',
              f"ZIP SHA-256：`{rehearsal['zip_sha256']}`。已解析配置 SHA-256：`{rehearsal['config_sha256']}`。", '']
@@ -125,7 +125,7 @@ def _render(stage: Path, skill: Path, evidence: dict) -> None:
     pages = _render_documents(stage, skill, (('paph-defense.pptx', 'slide'), ('report.docx', 'report')))
     if pages['paph-defense.pdf'] != len(slides):
         raise ValueError('Rendered presentation is truncated')
-    _render_receipt(stage, 'OOXML + LibreOffice/Poppler; not a PowerPoint device test', pages,
+    _render_receipt(stage, 'OOXML + LibreOffice/Poppler', pages,
                     slides_with_notes=len(slides), native_charts=len(charts), native_error_bars=bars,
                     slide_text_sha256=sha256(extracted.encode()).hexdigest())
 

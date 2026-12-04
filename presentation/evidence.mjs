@@ -80,7 +80,7 @@ export function readView(e) {
   const verdict = {passed: '五项门槛均通过', failed: '五项门槛未全部通过', indeterminate: '总体证据不可判定'}[gates.status];
   if (!verdict) throw new Error(`Unexpected overall paper verdict: ${gates.status}`);
   const continuity = gates.critical_continuity_improved === null ? '关键连续性改善不可判定' :
-    (gates.critical_continuity_improved ? '关键损失差的区间上界小于零' : '不能据此断言关键损失降低');
+    (gates.critical_continuity_improved ? '关键损失差的区间上界小于零' : '关键损失的严格改善条件未满足');
   const perScene = Object.entries(scenes).map(([id, label]) => ({label, p10: stat(paper, baseline, 'p10_satisfaction', 'main', 'scenario', id),
     loss: stat(paper, baseline, 'critical_loss', 'main', 'scenario', id)}));
   const abStats = Object.entries(ablations).map(([variant, label]) => ({label, ...stat(ablation, risk, 'p10_satisfaction', variant, 'overall', null, 'reference')}));
@@ -100,8 +100,8 @@ export function narrative(v) {
   const t = e.timing_followup;
   const scaling = v.timing.map((r, i) => `${i ? 64 : 8} 个终端为 ${num(r.p95)} 毫秒（${r.n} 次采样）`).join('，');
   const timingReadout = t
-    ? `优化版的规划 p95：新云端完整 ${t.cloud_cases} 组实测 ${t.cloud_gate.value.toFixed(2)} 秒，笔记本已完成 ${t.laptop_cases} 组，实测 ${t.laptop_p95_s.toFixed(2)} 秒。条件估算：在相同完整负载下，若目标机将每次规划耗时等比例缩至新云端的 1/${t.assumed_speedup.toFixed(2)}，估算 p95 为 ${t.estimated_p95_s.toFixed(2)} 秒。按同一阈值比较：${v.estimateComparison}。换算不改变实测判定。`
-    : `固定小快照上，只改用户数，整次决策的 p95：${scaling}。这里从预测计到第一段分配，不含落盘；不要将它与主实验预测加选择的时限门槛混用。`;
+    ? `优化版在新云端完整 ${t.cloud_cases} 组实测规划 p95 为 ${t.cloud_gate.value.toFixed(2)} 秒，严格低于 ${t.cloud_gate.threshold} 秒的门槛${t.cloud_gate.status === 'failed' ? '未通过' : '通过'}。笔记本已完成 ${t.laptop_cases} 组，子集实测 p95 为 ${t.laptop_p95_s.toFixed(2)} 秒。在相同完整负载下，若目标机每次规划耗时均缩至新云端的 1/${t.assumed_speedup.toFixed(2)}，条件估算 p95 为 ${t.estimated_p95_s.toFixed(2)} 秒：${v.estimateComparison}。`
+    : `固定快照、仅改变用户数时，整次决策的 p95：${scaling}。计时从预测开始，到第一段分配结束。`;
   return {
     verdict: v.verdict, baseline: v.baseName,
     freeze: `H=${v.frozen.horizon_steps}、K=${v.frozen.candidate_limit}、q=${v.frozen.risk_quantile}`,
@@ -112,8 +112,8 @@ export function narrative(v) {
     tleReadout: v.tleStats.map(p => spoken(p)).join('；'),
     failureReadout: `热点种子 3001 的风险策略记录了 ${v.failure.confirmation_failure_count} 次确认失败、${v.failure.capacity_rejection_count} 次容量拒绝、${v.failure.solver_fallback_count} 次求解回退`,
     sceneReadout: v.perScene.map(s => `${s.label}：p10 差 ${estimate(s.p10)}，损失差 ${estimate(s.loss)}`).join('；'),
-    refsReadout: v.refs.map(r => `${r.id}：${r.status === 'available' ? `${r.method}（${r.section}）` : '此版原文未取得，不用摘要替代正文。'}`).join('\n'),
-    refsFull: v.refs.map(r => `${r.authors.join(', ')}. ${r.title}. ${r.publication}, ${r.year}, ${r.version}. ${r.url}。${r.status === 'available' ? '原文位置：' + r.section : '原文未取得'}。${r.original_verification === 'source_workspace_receipt' ? '固定链接和源工作区已核对的哈希；本包不再分发，未在此机校验原文。' : ''}`).join('\n'),
+    refsReadout: v.refs.map(r => `${r.id}：${r.status === 'available' ? `${r.method}（${r.section}）` : '此版原文未取得。'}`).join('\n'),
+    refsFull: v.refs.map(r => `${r.authors.join(', ')}. ${r.title}. ${r.publication}, ${r.year}, ${r.version}. ${r.url}。${r.status === 'available' ? '原文位置：' + r.section : '原文未取得'}。${r.original_verification === 'source_workspace_receipt' ? '原文哈希由源工作区核验；本包仅分发固定链接与核验凭据。' : ''}`).join('\n'),
     reproducibility: `Python ${paper.manifest.environment.python}；SciPy ${paper.manifest.dependencies.scipy}；数值代码 ${paper.manifest.code_hash}；选择 ${paper.manifest.selection_hash}；校准 ${paper.manifest.calibration_hash}；TLE 原文 ${e.tle.raw_sha256}，选中集 ${e.tle.selected_sha256}`,
     citations: Object.fromEntries(Object.entries(e.profiles).map(([k, p]) => [k, `${k}/${p.manifest.benchmark_id}；manifest SHA-256 ${p.manifest_sha256}`])),
   };

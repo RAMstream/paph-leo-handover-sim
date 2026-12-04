@@ -105,8 +105,8 @@ export function CreateExperiment({ catalog, blocked = false }: { catalog: Catalo
       <div className="wf-sections">
         <fieldset className="wf-fields" aria-labelledby="scenario-orbit-heading">
           <ContextInfo label="场景与轨道说明" heading={<h2 id="scenario-orbit-heading">场景与轨道</h2>}>
-            <p>{catalog.scenarios.find(s => s.id === draft.scenario_id)?.description}</p>
-            {dataset?.kind === 'fixture' && <p>夹具用途：功能验证。</p>}
+            {catalog.scenarios.find(s => s.id === draft.scenario_id)?.description}。
+            {dataset?.kind === 'fixture' && '本场景用于功能验证。'}
           </ContextInfo>
           <div className="wf-field-grid">
             <Select {...fieldProps('scenario_id')} labelText="实验场景" value={draft.scenario_id}

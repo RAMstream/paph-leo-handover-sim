@@ -231,7 +231,7 @@ def _generated(output):
 
 _OFFLINE = '''# 离线使用
 
-先在压缩包旁执行 `sha256sum -c submission.zip.sha256`，解压到一个新目录，进入含 pyproject.toml 的包根目录。包内 SHA256SUMS 登记所有展开后的文件（不含校验表自身）；未展开之前不应直接核对该表。
+先在压缩包旁执行 `sha256sum -c submission.zip.sha256`，解压到新目录。进入含 pyproject.toml 的包根目录，恢复去重输入，再按 SHA256SUMS 核对文件。
 
 ```sh
 python scripts/restore_inputs.py --root .
@@ -247,12 +247,12 @@ plot_paired(read_json(Path('artifacts/benchmarks/paper/summary.json')), Path('re
 PY
 ```
 
-恢复器只在包内重建 INPUT_REFERENCES.json 登记的同内容文件，优先硬链接，必要时独占复制，不替换冲突。请勿就地修改已发布输入。回放与重画使用已有锁定依赖环境；本包不包含解释器、系统字体、浏览器或系统软件。
-独立审计要求重画的基准 PNG 与登记文件逐字节一致，不只比较像素。Pillow 若链接 zlib-ng 而不是标准 zlib，像素相同也可能因压缩编码不同而校验失败；应在审计进程使用标准 zlib，不要替换基准图或改动其哈希。
+恢复器按 INPUT_REFERENCES.json 重建同内容文件：优先使用硬链接，必要时独占复制；遇到内容冲突则停止。回放与重画需要锁定版本的 Python 及依赖、系统字体和工具。修改实验输入时请另建副本。
+离线审计按 SHA-256 逐字节核对重画的基准 PNG。请使用链接到标准 zlib 的 Pillow；zlib-ng 的压缩编码会影响文件哈希。
 
 原始轨迹、汇总与注册实例见 artifacts/{benchmarks,runs}，独立校准见 artifacts/calibration。data/tle 同时保存冻结身份轴、实际使用的原始 TLE 和获取记录；旧模型数据只在 data/legacy 中。artifacts/ui 保留真实页面和排练记录。源码、fixtures、锁、报告、讲稿、可编辑 PPT 与预览位于包内对应路径。固定的离线演示工具在 tools/anthropic-skills/REVISION/skills/pptx，逐文件清单、许可与第三方声明在 references 下。
 
-仅 MCS-B&P 的固定 CC BY 4.0 原文可随包分发。PreHO、Park、Chou 的本机原件没有打包；请按 references/manifest.json 的 URL 获取指定版本并核对哈希，详见 references/RIGHTS.txt。不要把缺少再分发许可理解为没有取得或阅读原文。
+MCS-B&P 原文随包按 CC BY 4.0 分发。PreHO、Park、Chou 请按 references/manifest.json 的链接获取指定版本并核对哈希。许可与署名见 references/RIGHTS.txt。
 '''.replace('REVISION', SKILL_REVISION)
 
 

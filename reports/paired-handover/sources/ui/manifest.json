@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "source": "Playwright Chromium · read-only HTTP API/Vite · existing publications",
-  "observed_utc": "2026-12-04T11:04:10.975Z",
+  "observed_utc": "2026-12-04T11:18:35.086Z",
   "run_id": "815e889e-0660-4c57-90e8-1bd2b5e0a298",
   "policy_id": "strongest_signal",
   "benchmark_id": "5c00e7dc-a367-4d7b-8966-e40035714c51",
@@ -12,13 +12,19 @@
   "images": {
     "overview": {
       "path": "overview.png",
-      "sha256": "4d2abb9fa497b11778203f3614af3fdcf0868e1f1d16aa570bd1a1898e01eb1b",
+      "sha256": "7b1658bf9e88c4feb55fbb21df866d9ab450a84e91889ecd8b5f932f82901d5a",
+      "width": 1440,
+      "height": 900
+    },
+    "overview_tooltip": {
+      "path": "overview_tooltip.png",
+      "sha256": "b44968c815208b31ead415e6d3102dd8c6624ab8a1cd783b06853f19753a720e",
       "width": 1440,
       "height": 900
     },
     "overview_390": {
       "path": "overview_390.png",
-      "sha256": "adcb99c8a06738010d7ea26583a8d76ce0acb475411ad30ab1c24af0e88b2c8f",
+      "sha256": "542c02160f22b133ebbec649b8f9e41df7d44b3b5426d75196cd593c1878c2c4",
       "width": 390,
       "height": 844
     },

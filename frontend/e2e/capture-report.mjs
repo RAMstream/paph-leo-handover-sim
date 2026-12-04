@@ -80,6 +80,13 @@ async function shoot(page, stage, source, errors) {
   await expect(page.getByRole('heading', {name: '研究概览'})).toBeVisible();
   for (const name of ['近期任务', '基准实验']) await expect(page.getByRole('region', {name, exact: true}).getByRole('table')).toBeVisible();
   await shot('overview');
+  const tip = page.getByRole('tooltip');
+  await page.getByRole('button', {name:'模型边界说明'}).hover();
+  await expect(tip).toContainText('轨道来自合成星座或冻结 TLE');
+  await expect(tip).toBeInViewport({ratio: 1});
+  await shot('overview_tooltip');
+  await page.getByRole('heading', {name:'研究概览'}).hover();
+  await expect(tip).toHaveCount(0);
   await size(390, 844);
   // A table can fit the viewport even when a fixed-height row overlaps the next record.
   for (const name of ['近期任务', '基准实验']) {
@@ -98,9 +105,9 @@ async function shoot(page, stage, source, errors) {
   await page.getByRole('navigation', {name: '主导航'}).getByRole('link', {name: '新建实验'}).click();
   await page.getByLabel('实验场景').selectOption('tiny');
   await expect(page.getByLabel('轨道数据集')).toHaveValue('fixture');
-  await expect(page.getByRole('button', {name: '场景与轨道说明'})).toHaveAttribute('aria-expanded', 'false');
+  await expect(tip).toHaveCount(0);
   await expect(page.getByText(/两颗测试星；含共享容量竞争/)).toBeHidden();
-  await expect(page.getByText(/夹具用途：功能验证/)).toBeHidden();
+  await expect(page.getByText(/本场景用于功能验证/)).toBeHidden();
   await expect(page.getByLabel('模拟时长', {exact: true})).toHaveAccessibleDescription(/步长/);
   await top();
   await shot('create_390');

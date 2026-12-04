@@ -36,12 +36,9 @@ _VARIANTS = {'risk_quantile_0.5': '预算分位改为 0.5', 'fairness_disabled':
 _Comparison = Literal['main', 'mechanism', 'execution']
 _PAIR_STEMS = {'main': 'paper-paired', 'mechanism': 'ablation-paired', 'execution': 'execution-paired'}
 _PAIR_KEY = {
-    'main': '每条线连接同一种子的冻结基线与风险策略；各臂先在种子内按场景等权。'
-            '下栏列出风险策略减去每个基线的均值差、95% 配对区间及匹配/预期种子数。冻结比较详见表 2。',
-    'mechanism': '每格为同一种子两个场景等权后的差值（变体 − 完整，百分点）。'
-                 '两指标分别定色阶：负值偏蓝，正值偏橙；灰格为未定义。总体差、95% 配对区间和分母见表 8。',
-    'execution': '每点代表一个选择器的两项总体均值差（MBB − BBM，百分点）。'
-                 '向右表示满足率提高，向下表示损失减少。表 9 列出各指标的 95% 配对区间和分母。',
+    'main': '每条线连接同一种子在两种策略下的场景等权均值。下栏列出风险策略减五个基线的均值差、95% 配对区间及匹配/预期种子数。',
+    'mechanism': '每格表示同一种子在两个场景的等权差值（变体 − 完整策略，百分点）。两项指标各用一套色阶：蓝色为负，橙色为正，灰色为未定义。表 8 给出配对区间及匹配/预期种子数。',
+    'execution': '每点表示一种选择器的两项均值差（MBB − BBM，百分点）；向右为满足率提高，向下为损失减少。各指标的配对区间及匹配/预期种子数见表 9。',
 }
 _RISK = 'risk_aware_mpc'
 _METRICS = ('p10_satisfaction', 'critical_loss')
