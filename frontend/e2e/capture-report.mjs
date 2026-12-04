@@ -98,6 +98,10 @@ async function shoot(page, stage, source, errors) {
   await page.getByRole('navigation', {name: '主导航'}).getByRole('link', {name: '新建实验'}).click();
   await page.getByLabel('实验场景').selectOption('tiny');
   await expect(page.getByLabel('轨道数据集')).toHaveValue('fixture');
+  await expect(page.getByRole('button', {name: '场景与轨道说明'})).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText(/两颗测试星；含共享容量竞争/)).toBeHidden();
+  await expect(page.getByText(/夹具用途：功能验证/)).toBeHidden();
+  await expect(page.getByLabel('模拟时长', {exact: true})).toHaveAccessibleDescription(/步长/);
   await top();
   await shot('create_390');
 

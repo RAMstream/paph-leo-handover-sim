@@ -103,18 +103,20 @@ export function CreateExperiment({ catalog, blocked = false }: { catalog: Catalo
     <WorkflowHeader context="实验设计" title="新建实验"/>
     <form className="wf-form" noValidate onSubmit={submit}>
       <div className="wf-sections">
-        <fieldset className="wf-fields">
-          <legend>场景与轨道</legend>
+        <fieldset className="wf-fields" aria-labelledby="scenario-orbit-heading">
+          <ContextInfo label="场景与轨道说明" heading={<h2 id="scenario-orbit-heading">场景与轨道</h2>}>
+            <p>{catalog.scenarios.find(s => s.id === draft.scenario_id)?.description}</p>
+            {dataset?.kind === 'fixture' && <p>夹具用途：功能验证。</p>}
+          </ContextInfo>
           <div className="wf-field-grid">
             <Select {...fieldProps('scenario_id')} labelText="实验场景" value={draft.scenario_id}
-              helperText={catalog.scenarios.find(s => s.id === draft.scenario_id)?.description}
               onChange={e => chooseScenario(e.target.value)}>
               {catalog.scenarios.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
             </Select>
             <Select {...fieldProps('orbit_dataset_id')} labelText="轨道数据集" value={draft.orbit_dataset_id}
               helperText={dataset?.kind === 'tle'
                 ? `冻结窗口（相对历元）：${dataset.valid_windows_s?.map(([lo, hi]) => `[${lo}, ${hi}] s`).join('、') || '未提供'}。实验从 0 s 开始。`
-                : dataset?.kind === 'fixture' ? '用途：功能验证' : undefined}
+                : undefined}
               onChange={e => change({ orbit_dataset_id: e.target.value })}>
               {!dataset && <option value="">无匹配数据集</option>}
               {catalog.datasets.map(d => <option key={d.id} value={d.id} disabled={!compatible(draft.scenario_id, d)}>{d.label}</option>)}

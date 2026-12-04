@@ -15,7 +15,8 @@
 .wf-sections { display: grid; gap: 2rem; }
 .wf-fields { min-inline-size: 0; padding: 0; margin: 0; border: 0; }
 .wf-fields:not(:last-child) { padding-block-end: 2rem; border-block-end: 1px solid var(--cds-border-subtle-01); }
-.wf-fields legend { margin: 0 0 1rem; padding: 0; color: var(--cds-text-primary); font-size: 1.25rem; font-weight: 400; line-height: 1.4; }
+.wf-fields legend, .wf-fields > .context-info h2 { margin: 0; padding: 0; color: var(--cds-text-primary); font-size: 1.25rem; font-weight: 400; line-height: 1.4; }
+.wf-fields legend, .wf-fields > .context-info { margin-block-end: 1rem; }
 .wf-field-grid, .wf-policies, .wf-progress-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
 .wf-numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); font-variant-numeric: tabular-nums; }
 .wf-field-grid > * { min-inline-size: 0; }

@@ -324,11 +324,11 @@ TLE 校准沿用合成验证的 H、K、风险分位和基线；针对独立的 
 
 图 5 展示已保存的切换：工作台按 run ID 读取摘要，按时段请求回放，按事件编号定位记录。拓扑中的边表示所选帧的服务关联。
 
-![图 5　实际回放页面（1440 × 900 像素）。运行 815e889e-0660-4c57-90e8-1bd2b5e0a298，策略 最高仰角（信号代理）（strongest_signal）。来源：artifacts/ui-workbench-v4/manifest.json，条目 replay_1440。](figures/replay-1440.png)
+![图 5　实际回放页面（1440 × 900 像素）。运行 815e889e-0660-4c57-90e8-1bd2b5e0a298，策略 最高仰角（信号代理）（strongest_signal）。来源：artifacts/ui-workbench-v4.1/manifest.json，条目 replay_1440。](figures/replay-1440.png)
 
-**图 5**　实际回放页面（1440 × 900 像素）。运行 815e889e-0660-4c57-90e8-1bd2b5e0a298，策略 最高仰角（信号代理）（strongest_signal）。来源：artifacts/ui-workbench-v4/manifest.json，条目 replay_1440。
+**图 5**　实际回放页面（1440 × 900 像素）。运行 815e889e-0660-4c57-90e8-1bd2b5e0a298，策略 最高仰角（信号代理）（strongest_signal）。来源：artifacts/ui-workbench-v4.1/manifest.json，条目 replay_1440。
 
-[回放截图清单：artifacts/ui-workbench-v4/manifest.json](<sources/ui/manifest.json>)
+[回放截图清单：artifacts/ui-workbench-v4.1/manifest.json](<sources/ui/manifest.json>)
 
 截图中的基准发布为 5c00e7dc-a367-4d7b-8966-e40035714c51（工作台功能验证）。
 
