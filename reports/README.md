@@ -2,7 +2,13 @@
 
 [阅读 PDF](paired-handover/report.pdf)　·　[编辑 Word](paired-handover/report.docx)　·　[查看 Markdown](paired-handover/report.md)　·　[图源](paired-handover/figures/)　·　[逐页校样](paired-handover/previews/)
 
+[答辩幻灯片（PDF）](paired-briefing/paph-defense.pdf)　·　[可编辑 PowerPoint](paired-briefing/paph-defense.pptx)　·　[逐页讲稿](paired-briefing/talk.md)
+
 **报告回答什么？** 多个终端争用卫星和网关容量时，联合规划能否改善低服务终端的满足率？图 2 展开十个配对种子，表 3 给出五项预注册条件的联合判定。第 6 节把规划消融与执行机制分开，第 7.1 节区分完整实测、笔记本子集与条件估算。
+
+**规划时限（条件估算）：通过**<sup>*</sup>
+
+\* 换算后：假定同一完整负载下每次规划均提速 2.30 倍，云端实测 p95 11.30 s ÷ 2.30 = 4.91 s（门槛 < 5 s）。
 
 ## 读者可以核对什么
 

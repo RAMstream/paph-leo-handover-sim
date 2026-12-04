@@ -110,7 +110,7 @@ async function main() {
     await writeFile(spec, JSON.stringify({charts, headFontFace: theme.headFontFace, bodyFontFace: theme.bodyFontFace}));
     await py([join(here, 'finish_ooxml.py'), deck, spec]);
     await writeFile(talk, '# 多终端容量竞争下的星地切换｜讲稿\n\n时间安排：主讲 720 秒；演示 420 秒；提问 480 秒；缓冲 120 秒。\n\n' +
-      pages.map(p => `## ${String(p.id).padStart(2, '0')}　${p.title}\n\n${p.notes}\n`).join('\n'));
+      pages.map(p => `## ${String(p.id).padStart(2, '0')}　${p.title}\n\n${p.notes.replace(/通过\*(?=\n)/g, '通过<sup>*</sup>').replace(/^\* 换算后：/gm, '\\* 换算后：')}\n`).join('\n'));
     const finalTalk = join(parent, 'talk.md');
     await link(talk, finalTalk); // Same filesystem. Never overwrite an earlier deck or speaker notes.
     try { await link(deck, paths.output); }

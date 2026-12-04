@@ -45,7 +45,8 @@ def test_missing_latency_does_not_hide_strict_fairness_failure_or_become_a_pass(
     summary = dict(profile='paper', status='succeeded', strongest_baseline='max_visible', statistics=rows, gates=gates)
     _check_gates(summary, timing)
     text = _verdict(gates)
-    assert '未过门槛：终端满足率 p10' in text and '不可判定：已交付 bit 单向时延 p95' in text
+    assert '3/5 项达标' in text and '未达标项：终端满足率 p10' in text
+    assert '不可判定项：已交付 bit 单向时延 p95' in text and '联合判定不可判定' in text
     assert '关键损失' not in text  # its upper bound was equal to the non-inferiority limit
     gates['criteria']['p95_one_way_delay_ms']['status'] = 'passed'
     with pytest.raises(ValueError, match='Gate verdict'):

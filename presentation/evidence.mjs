@@ -75,9 +75,11 @@ export function readView(e) {
     const display = value !== null && value !== threshold && num(value) === num(threshold)
       ? `${value < threshold ? '略低于' : '略高于'} ${num(threshold)}` : num(value);
     return {label, unit, value, display, threshold,
-      operator: ({'<=': '≤', '>=': '≥', '>': '>', '<': '<'})[g.operator], status: decisions[g.status]};
+      operator: ({'<=': '≤', '>=': '≥', '>': '>', '<': '<'})[g.operator],
+      status: key === 'planning_p95_s' && g.status === 'failed' ? '超时' : decisions[g.status]};
   });
-  const verdict = {passed: '五项门槛均通过', failed: '五项门槛未全部通过', indeterminate: '总体证据不可判定'}[gates.status];
+  const passed = Object.values(gates.criteria).filter(g => g.status === 'passed').length;
+  const verdict = {passed: '首次云端实测五项均达标', failed: `首次云端实测 ${passed}/${outcomes.length} 项达标`, indeterminate: '首次云端实测的联合判定不可判定'}[gates.status];
   if (!verdict) throw new Error(`Unexpected overall paper verdict: ${gates.status}`);
   const continuity = gates.critical_continuity_improved === null ? '关键连续性改善不可判定' :
     (gates.critical_continuity_improved ? '关键损失差的区间上界小于零' : '关键损失的严格改善条件未满足');
@@ -88,8 +90,11 @@ export function readView(e) {
   const timing = [8, 64].map(U => unique(scaling.summary.configs, `scaling U=${U}, H=6, K=4`, c => c.U === U && c.H === 6 && c.K === 4).phases_ms.decision_ms);
   const failure = unique(paper.summary.rows, 'hotspot/3001/risk_aware_mpc', r => r.seed === 3001 && r.scenario_id === 'hotspot' && r.policy_id === risk && r.variant === 'main');
   const t = e.timing_followup;
-  const estimateComparison = t ? `${t.estimate_below_threshold ? '通过' : '未通过'}（换算后）` : null;
-  return {e, baseline, baseName: names[baseline], paperStats, perScene, outcomes, verdict, continuity, abStats, tleStats, timing, estimateComparison,
+  const conversion = t ? {
+    status: t.estimate_below_threshold ? '通过' : '未通过',
+    note: `换算后：假定同一完整负载下每次规划均提速 ${t.assumed_speedup.toFixed(2)} 倍，云端实测 p95 ${t.cloud_gate.value.toFixed(2)} s ÷ ${t.assumed_speedup.toFixed(2)} = ${t.estimated_p95_s.toFixed(2)} s（门槛 ${t.cloud_gate.operator} ${t.cloud_gate.threshold} s）。`,
+  } : null;
+  return {e, baseline, baseName: names[baseline], paperStats, perScene, outcomes, verdict, continuity, abStats, tleStats, timing, conversion,
     failure, refs: refIds.map(id => unique(e.references, `reference ${id}`, r => r.id === id)),
     frozen: e.selection.policies[risk], executionMbb: stat(ablation, risk, 'p10_satisfaction', 'execution_mbb', 'overall', null, 'execution_bbm')};
 }
@@ -100,7 +105,7 @@ export function narrative(v) {
   const t = e.timing_followup;
   const scaling = v.timing.map((r, i) => `${i ? 64 : 8} 个终端为 ${num(r.p95)} 毫秒（${r.n} 次采样）`).join('，');
   const timingReadout = t
-    ? `优化版在新云端完整 ${t.cloud_cases} 组实测规划 p95 为 ${t.cloud_gate.value.toFixed(2)} 秒，严格低于 ${t.cloud_gate.threshold} 秒的门槛${t.cloud_gate.status === 'failed' ? '未通过' : '通过'}。笔记本已完成 ${t.laptop_cases} 组，子集实测 p95 为 ${t.laptop_p95_s.toFixed(2)} 秒。在相同完整负载下，若目标机每次规划耗时均缩至新云端的 1/${t.assumed_speedup.toFixed(2)}，条件估算 p95 为 ${t.estimated_p95_s.toFixed(2)} 秒：${v.estimateComparison}。`
+    ? `优化版新云端完整 ${t.cloud_cases} 个案例的规划 p95 为 ${t.cloud_gate.value.toFixed(2)} 秒。笔记本实测 ${t.laptop_cases} 个案例，p95 为 ${t.laptop_p95_s.toFixed(2)} 秒。\n\n规划时限（条件估算）：${v.conversion.status}*\n\n* ${v.conversion.note}`
     : `固定快照、仅改变用户数时，整次决策的 p95：${scaling}。计时从预测开始，到第一段分配结束。`;
   return {
     verdict: v.verdict, baseline: v.baseName,

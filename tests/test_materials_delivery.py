@@ -112,6 +112,23 @@ def test_smoke_under_paper_name_cannot_publish_manuscript(tmp_path, capsys, mode
     assert not list(tmp_path.glob('*submission*'))
 
 
+@pytest.mark.parametrize(('cloud_s', 'expected'), [(9.8, '通过'), (10., '未通过'), (10.2, '未通过')])
+def test_conditional_verdict_carries_its_conversion_in_word_and_markdown(tmp_path, cloud_s, expected):
+    from docx import Document
+    from paph.materials.report import _Manuscript, _planning_estimate
+
+    report = _Manuscript(tmp_path)
+    estimate = cloud_s / 2
+    _planning_estimate(report, dict(cloud_gate=dict(value=cloud_s, operator='<', threshold=5, status='failed'),
+                                    assumed_speedup=2, estimated_p95_s=estimate, estimate_below_threshold=estimate < 5))
+    report.save()
+    verdict, note = Document(tmp_path / 'report.docx').paragraphs[-2:]
+    assert verdict.text.endswith('　' + expected + '*') and verdict.runs[-1].font.superscript
+    assert verdict.paragraph_format.keep_with_next and note.text.startswith('* 换算后：')
+    assert f'{cloud_s:.2f} s ÷ 2.00 = {estimate:.2f} s' in note.text
+    assert f'{expected}<sup>*</sup>\n\n\\* 换算后：' in (tmp_path / 'report.md').read_text()
+
+
 @pytest.mark.parametrize('change', [{'wall_s': 420.1}, {'fixture_run_id': 'different'}, {'ablation_id': 'different'},
                                     {'policy_ids': ['max_visible'] * 3}, {'verified': {'status': 'incomplete'}}])
 def test_rehearsal_cannot_be_substituted_or_reported_in_budget(tmp_path, change):

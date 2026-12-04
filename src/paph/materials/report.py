@@ -201,7 +201,7 @@ class _Manuscript:
         else:
             heading.add_run(text)
 
-    def p(self, text, *, source=None, label=None):
+    def p(self, text, *, source=None, label=None, footnote=None):
         p = self.doc.add_paragraph()
         if label:
             _font(_accent(p, label + '　'), _SANS, 11, _BLUE)
@@ -209,10 +209,17 @@ class _Manuscript:
             run = p.add_run(fragment)
             if i % 2:
                 _font(run, _MONO, 9)
+        if footnote:
+            p.add_run('*').font.superscript = True
+            p.paragraph_format.keep_with_next = True
+            text += '<sup>*</sup>'
         if source is not None:
             p.add_run(' ')
             text += ' ' + self._link(p, *source)
         self.md.append(f'**{label}**　{text}' if label else text)
+        if footnote:
+            self.doc.add_paragraph('* ' + footnote, style='Caption')
+            self.md.append(r'\* ' + footnote)
 
     def link(self, label, target):
         p = self.doc.add_paragraph()
@@ -357,14 +364,26 @@ def _source(w, profile, ev, key, label):
 
 
 def _verdict(gates):
-    status = gates['status']
-    if status == 'passed':
-        return '完整合成测试集的五项预注册条件全部通过。'
+    criteria = gates['criteria']
+    passed = sum(c['status'] == 'passed' for c in criteria.values())
     labels = {k: spec[0] for k, spec in _METRICS.items()} | {'planning_p95_s': '规划耗时'}
-    fail = [labels[k] for k, c in gates['criteria'].items() if c['status'] == 'failed']
-    unknown = [labels[k] for k, c in gates['criteria'].items() if c['status'] == 'indeterminate']
-    detail = ([f"未过门槛：{'、'.join(fail)}。"] if fail else []) + ([f"不可判定：{'、'.join(unknown)}。"] if unknown else [])
-    return f'完整合成测试集的联合判定：{_STATUS[status]}。' + ''.join(detail)
+    parts = [f'首次云端完整实测 {passed}/{len(criteria)} 项达标']
+    for status, label in [('failed', '未达标项'), ('indeterminate', '不可判定项')]:
+        names = [labels[k] for k, c in criteria.items() if c['status'] == status]
+        if names:
+            parts.append(label + '：' + '、'.join(names))
+    if gates['status'] == 'indeterminate':
+        parts.append('联合判定不可判定')
+    return '；'.join(parts) + '。'
+
+
+def _planning_estimate(w, t):
+    gate = t['cloud_gate']
+    speed = f"{t['assumed_speedup']:.2f}"
+    w.p('通过' if t['estimate_below_threshold'] else '未通过', label='规划时限（条件估算）',
+        footnote=f"换算后：假定同一完整负载下每次规划均提速 {speed} 倍，"
+                 f"云端实测 p95 {gate['value']:.2f} s ÷ {speed} = {t['estimated_p95_s']:.2f} s"
+                 f"（门槛 {gate['operator']} {_f(gate['threshold'])} s）。")
 
 
 def _methods(w, ev):
@@ -420,8 +439,9 @@ def _main_results(w, ev):
               'goodput_bps': ('goodput 相对差下界', '%', 100), 'p95_one_way_delay_ms': ('已交付时延相对差上界', '%', 100),
               'planning_p95_s': ('合并规划墙钟 p95', 's', 1)}
     w.table('表 3　首次云端主实验的五项联合门槛。前四项比较风险策略与冻结基线，第五项检验风险策略的规划用时；各项均按未舍入值判定。',
-            ['检验量', '门槛', '实际检验值', '判断'],
-            [(label, f"{c['operator']} {_f(c['threshold'], factor)} {unit}", f"{_f(c['value'], factor, 8)} {unit}", _STATUS[c['status']])
+            ['检验量', '门槛', '实际检验值', '实测判定'],
+            [(label, f"{c['operator']} {_f(c['threshold'], factor)} {unit}", f"{_f(c['value'], factor, 8)} {unit}",
+              '超时' if k == 'planning_p95_s' and c['status'] == 'failed' else _STATUS[c['status']])
              for k, (label, unit, factor) in labels.items() for c in [gates['criteria'][k]]], [2.7, 1.4, 1.55, 1], text_columns=(0, 3))
     w.p(('关键损失差的总体 CI 上界严格小于零，关键连续性改善。' if gates['critical_continuity_improved'] is True else
          '关键连续性改善未获证实（改善条件：关键损失差的总体 CI 上界严格小于零）。') +
@@ -529,14 +549,11 @@ def _supplement(w, ev):
                  ('新云端（优化版 v3）', f"{t['cloud_subset_p95_s']:.2f}", f"{gate['value']:.2f}"),
                  ('笔记本（优化版 v3）', f"{t['laptop_p95_s']:.2f}", '未完成')], [2, 1.5, 1.55])
         scenes = '、'.join(f'{_SCENES[k]} {n} 例' for k, n in t['laptop_scenarios'].items())
-        w.p(f"新云端复测覆盖 {t['cloud_cases']} 个案例、{t['cloud_decisions']:,} 次规划；p95 为 {gate['value']:.2f} s，"
-            f"对照严格门槛 {gate['operator']} {_f(gate['threshold'])} s：{_STATUS[gate['status']]}。", label='完整实测')
+        w.p(f"新云端复测覆盖 {t['cloud_cases']} 个案例、{t['cloud_decisions']:,} 次规划，"
+            f"p95 为 {gate['value']:.2f} s（门槛 {gate['operator']} {_f(gate['threshold'])} s）。", label='完整实测')
         w.p(f"笔记本完成 {cases} 例（{scenes}），p95 为 {t['laptop_p95_s']:.2f} s；"
             f"{t['laptop_decisions']:,} 次决策中有 {t['laptop_under_5_s']:,} 次低于 5 秒。", label='子集观测')
-        estimated_status = '通过' if t['estimate_below_threshold'] else '未通过'
-        w.p(f"若在相同的完整负载下，每次规划的速度均为新云端的 {t['assumed_speedup']:.2f} 倍，"
-            f"p95 = {gate['value']:.2f} / {t['assumed_speedup']:.2f} = {t['estimated_p95_s']:.2f} s；"
-            f"对照 {gate['operator']} {_f(gate['threshold'])} s 门槛：{estimated_status}（换算后）。", label='条件估算')
+        _planning_estimate(w, t)
         w.link('完整复测清单（含原始计时索引）', t['cloud_manifest']['path'])
         w.link('笔记本断点输入清单', t['laptop_context']['path'])
     w.h('8　冻结 TLE 下的两个轨道窗口')
@@ -604,7 +621,9 @@ def _reproduce(w, ev, ui_dir):
                 'uv run paph benchmark --profile tle --dataset "$frozen" --calibration reproduce/calibration/tle --output reproduce/benchmarks/tle'])
     w.p('每个案例的 config.json 保存实际参数，exogenous.npz 保存共享输入。各策略的 trace.npz、events.jsonl、timing.csv 和 summary.json 分别保存账本、事件、计算时间与指标。配对表汇总逐案指标。')
     w.h('10　结论与局限')
-    w.p(_verdict(ev['profiles']['paper']['summary']['gates']), label='联合结论')
+    w.p(_verdict(ev['profiles']['paper']['summary']['gates']), label='实测判据')
+    if t := ev.get('timing_followup'):
+        _planning_estimate(w, t)
     w.p('联合规划用历史和预测窗口内的最低满足率选择路径，执行后用终端满足率 p10、最差满足率和 Jain 指数评估服务分配。风险策略同时选择卫星、网关和请求档位，主实验测得的是这三项决策的合计效果。')
     w.p('模型假设全部卫星的背景负载和故障遥测实时可得，省略星间路由、协议级信令、真实干扰和终端移动。离线联合创新块可能低估未见过的区域共同故障。轨道测试限于两个固定的 600 s 窗口。')
     w.h('参考文献与原文')
@@ -641,12 +660,9 @@ def write_report(evidence: dict, ui_dir: Path, output: Path, *, link_root: Path 
     sign = '+' if p10['absolute_diff'] is not None and p10['absolute_diff'] > 0 else ''
     w.p(f"在五场景等权的合成测试中，风险策略减去冻结基线的终端满足率第 10 百分位（p10）差为 {sign}{_f(p10['absolute_diff'], 100)} 个百分点"
         f"（95% 配对种子 bootstrap CI：{_interval(p10['absolute_ci'], 100)} 个百分点；匹配种子 {_n(p10)}）。", label='主要发现')
-    followup = evidence.get('timing_followup')
-    gate = followup['cloud_gate'] if followup else s['gates']['criteria']['planning_p95_s']
-    measured = '完整云端复测' if followup else '首次云端主实验'
-    measured_p95 = '未定义' if gate['value'] is None else f"{gate['value']:.2f} s"
-    w.p(f"首次云端主实验的五项联合门槛：{_STATUS[s['gates']['status']]}。{measured}的规划墙钟 p95 为 {measured_p95}，"
-        f"对照严格门槛 {gate['operator']} {_f(gate['threshold'])} s：{_STATUS[gate['status']]}。", label='联合判定')
+    w.p(_verdict(s['gates']), label='实测判据')
+    if followup := evidence.get('timing_followup'):
+        _planning_estimate(w, followup)
     w.p('低轨卫星；共享馈电；确认式切换；滚动规划；配对种子实验。', label='关键词')
     _methods(w, evidence)
     _main_results(w, evidence)

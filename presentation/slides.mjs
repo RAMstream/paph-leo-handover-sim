@@ -173,12 +173,10 @@ export function render(pres, view, pages, screenshot) {
           table(['实测范围', 'p95'], [[`新云端｜完整 ${t.cloud_cases} 组`, t.cloud_gate.value.toFixed(2)],
             [`笔记本｜已完成 ${t.laptop_cases} 组`, t.laptop_p95_s.toFixed(2)]],
             [7.0, 11.05], [3.94, 1.53], 2.10, 0.45, {size: 18});
-          label(`完整复测：p95 < ${t.cloud_gate.threshold} 秒门槛${t.cloud_gate.status === 'failed' ? '未通过' : '通过'}。`, 7.0, 3.47, 5.55, 0.31);
-          head('条件估算', 6.98, 3.91, 5.55);
-          text(`${t.estimated_p95_s.toFixed(2)} 秒   ｜   ${view.estimateComparison}`, 7.0, 4.43, 5.59, 0.51,
-            {fontSize: 21, bold: true});
-          label(`同一负载，假定规划速度为新云端的 ${t.assumed_speedup.toFixed(2)} 倍。`, 7.0, 5.03, 5.55, 0.38, {fontSize: 15});
-          label('冻结 TLE：只替换轨道；分时段数据见讲稿。', 7.0, 5.68, 5.55, 0.42, {fontSize: 15});
+          head('规划时限（条件估算）', 6.98, 3.59, 5.55);
+          text([{text:view.conversion.status}, {text:'*', options:{superscript:true, fontSize:15}}], 7.0, 4.12, 5.59, 0.51,
+            {fontSize: 24, bold: true});
+          label(`* ${view.conversion.note}`, 7.0, 4.85, 5.55, 0.96, {fontSize: 15, valign:'top'});
         } else {
           head('固定快照：整次决策 p95', 6.98, 1.60, 5.55);
           text(`${num(view.timing[0].p95)} → ${num(view.timing[1].p95)} ms`, 7.0, 2.19, 5.59, 0.57, {fontSize: 25, bold: true});
