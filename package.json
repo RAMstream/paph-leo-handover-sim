@@ -1,0 +1,12 @@
+{
+  "name": "paph-research-workspace",
+  "private": true,
+  "packageManager": "npm@12.2.3",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "workspaces": [
+    "frontend",
+    "presentation"
+  ]
+}

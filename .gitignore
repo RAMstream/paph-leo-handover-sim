@@ -10,6 +10,16 @@ venv/
 data/*.npz
 data/*.tle
 
+# Local research inputs, job databases, build dependencies and caches
+/artifacts/
+/.tools/
+node_modules/
+dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+.pytest_cache/
+
 # IDE
 .vscode/
 .idea/

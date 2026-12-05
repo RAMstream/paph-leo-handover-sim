@@ -1,0 +1,4 @@
+scenario_id: rain
+scenario:
+  rain_site_id: site-01
+  rain_attenuation_db: 8.0

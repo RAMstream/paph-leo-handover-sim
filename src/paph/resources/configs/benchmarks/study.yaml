@@ -1,0 +1,93 @@
+# Phases are offsets (seconds) along the common orbit. A seed and its phase are paired by index.
+settings:
+  policies: &all [strongest_signal, max_visible, weighted_myopic, paph_independent, coordinated_nominal, risk_aware_mpc]
+  scenarios: &five [nominal, hotspot, congestion, rain, gateway]
+  order_seed: 20261201
+  effective_parameters:
+    strongest_signal: []
+    max_visible: []
+    weighted_myopic: []
+    paph_independent: [horizon_steps, candidate_limit]
+    coordinated_nominal: [horizon_steps, candidate_limit]
+    risk_aware_mpc: [horizon_steps, candidate_limit, risk_quantile]
+calibration:
+  demo:
+    dataset_id: synthetic
+    scenarios: [nominal]
+    duration_s: 120
+    terminal_count: 32
+    prior: {seeds: [11], phases_s: [0]}
+    library: {seeds: [12], phases_s: [0]}
+    parameters: {horizon_steps: 6, candidate_limit: 4, risk_quantile: 0.9}
+  research:
+    dataset_id: synthetic
+    scenarios: *five
+    duration_s: 600
+    terminal_count: 32
+    score_from_s: 300
+    validation: {seeds: [101, 102, 103, 104, 105], phases_s: [0, 300, 600, 900, 1200]}
+    library:
+      seeds: [201, 202, 203, 204, 205, 206, 207, 208, 209, 210]
+      phases_s: [1800, 1973, 2146, 2319, 2492, 2665, 2838, 3011, 3184, 3357]
+    grid: {horizon_steps: [6, 12], candidate_limit: [4, 6], risk_quantile: [0.8, 0.9, 0.95]}
+  tle:
+    scenarios: [nominal]
+    duration_s: 600
+    terminal_count: 32
+    prior: {seeds: &tletrain [201, 202, 203, 204, 205, 206, 207, 208, 209, 210], phase_s: -1200}
+    library: {seeds: *tletrain, phase_s: -600}
+benchmarks:
+  smoke:
+    purpose: smoke
+    dataset_id: fixture
+    cases:
+      - {scenarios: [tiny], seeds: [1, 2], phase_s: 0, terminal_count: 2, duration_s: 20, policies: *all, variants: {main: {}}}
+  paper:
+    purpose: research
+    dataset_id: synthetic
+    cases:
+      - scenarios: *five
+        seeds: [3001, 3002, 3003, 3004, 3005, 3006, 3007, 3008, 3009, 3010]
+        phases_s: [1850, 2061, 2272, 2483, 2694, 2905, 3116, 3327, 3538, 3749]
+        duration_s: 600
+        terminal_count: 32
+        policies: *all
+        variants: {main: {}}
+  ablation:
+    purpose: research
+    dataset_id: synthetic
+    cases:
+      - scenarios: [hotspot, rain]
+        seeds: [3001, 3002, 3003, 3004, 3005]
+        phases_s: [1850, 2061, 2272, 2483, 2694]
+        duration_s: 300
+        terminal_count: 32
+        policies: [risk_aware_mpc]
+        variants:
+          reference: {}
+          risk_quantile_0.5: {planning: {risk_quantile: 0.5}}
+          fairness_disabled: {planning: {fairness_enabled: false}}
+          mbb_overlap_disabled: {planning: {model_mbb_overlap: false}}
+      - scenarios: [hotspot]
+        seeds: [3001, 3002, 3003]
+        phases_s: [1850, 2061, 2272]
+        duration_s: 120
+        terminal_count: 32
+        policies: *all
+        variants: {execution_bbm: {execution: {mode: bbm}}, execution_mbb: {execution: {mode: mbb}}}
+  scaling:
+    purpose: research
+    dataset_id: synthetic
+    scenario_id: nominal
+    seed: 3001
+    phase_s: 1850
+    snapshot_tick: 30
+    base: {U: 8, H: 6, K: 4}
+    factors: {U: [1, 8, 32, 64], H: [6, 12, 18], K: [4, 6, 10]}
+    warmup: 10
+    samples: 50
+  tle:
+    purpose: tle
+    cases:
+      - &tletest {scenarios: [nominal], seeds: [4001, 4002, 4003, 4004, 4005], phase_s: 0, terminal_count: 32, duration_s: 600, policies: *all, variants: {phase_0: {}}}
+      - {<<: *tletest, phase_s: 5400, variants: {phase_5400: {}}}

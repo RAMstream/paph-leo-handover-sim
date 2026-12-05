@@ -1,0 +1,25 @@
+论文版本与分享边界
+
+文件名中的 v1/v2/v3 标识所引 arXiv 版本。arXiv DOI 标识整项作品，引用具体修订版时请同时使用 manifest.json 中的 version 和 landing_url。页码从固定 PDF 的第一页起算。papers.bib 中 Park 等的 DOI 指向 IEEE INFOCOM 2026 正式论文，本项目引用的页码对应 arXiv v2。
+
+可随公开仓库或交付包分享的原文：
+Mandar R. Nalavade, Gaurav S. Kasbekar, Koushik Kar (2026). Handover Cost Optimization in LEO Satellite Networks using an RL-based Multiple-Column Selection Strategy via Branch-and-Price. arXiv:2611.29129v1. 原文 https://arxiv.org/abs/2611.29129v1 ；固定 PDF https://arxiv.org/pdf/2611.29129v1 。本仓库在 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）下完整、未经修改地提供该 PDF。保留作者、来源、文件内原有声明及许可；不代表作者认可本项目。许可正文见 licenses/CC-BY-4.0.txt（来源 https://creativecommons.org/licenses/by/4.0/legalcode.txt，SHA-256 9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411）。独立标注的第三方素材应遵从其各自权利声明。
+
+仅供本机阅读的原文：
+PreHO (2603.07987v1)、Park 等 (2504.04586v2)、Chou 等 (2605.02416v3) 的 arXiv 版本记录和 PDF 内嵌权利字段均指向 https://arxiv.org/licenses/nonexclusive-distrib/1.0/ 。该许可的受权方是 arXiv，分发权永久、非独家。三份 PDF 仅留在忽略版本控制的 artifacts/reference-originals/。对外分享仓库、课件或压缩包时只附书目、合法获取链接、版本与校验值；转交原文件须另行取得许可或确认独立的法定依据。收件人可从 manifest.json 的固定 arXiv 链接自行下载，并按 sha256 核对指定版本。
+
+演示工具：
+Anthropic 的 skills/pptx 取自 https://github.com/anthropics/skills/commit/e4bb5d960d87126ff3b3a8af1a104b7db67560ba ，按完整子树原样分发。随工具保留其中的 LICENSE.txt（Apache-2.0）、各文件的声明及本目录 licenses/anthropics-skills-THIRD_PARTY_NOTICES.txt（上游仓库根部 THIRD_PARTY_NOTICES.md 的逐字节副本）。
+
+离线核对：在项目或解压包根目录执行下列命令。哈希表中的文件路径以 skill 根目录为基准。
+  root="$PWD"; pin=e4bb5d960d87126ff3b3a8af1a104b7db67560ba
+  skill="$root/tools/anthropic-skills/$pin/skills/pptx"
+  test -d "$skill" || skill="$root/.tools/anthropic-skills/$pin/skills/pptx"
+  (cd "$skill" && sha256sum -c "$root/references/pptx-skill.sha256")
+
+重新获取工具时，从 manifest.json 的 pptx_skill.archive_url 下载固定提交归档，取其中 skills-<提交>/skills/pptx/ 完整子树（含 scripts/office/schemas）。归档的压缩容器哈希标识本次下载；Git 子树 ID 和 pptx-skill.sha256 中的 58 个逐文件哈希标识所用工具内容。
+
+科研图形与控制台外观：
+绘图参数适配自 John Garrett 的 SciencePlots 2.2.2（https://github.com/garrettj403/SciencePlots/tree/2.2.2），Copyright (c) 2018 John Garrett。分发相应绘图源码时保留 licenses/SciencePlots-MIT.txt；中文字体、印刷宽度及局部 rc 设置为本项目的适配。
+历史报告插图的控制台颜色适配自 NASA Open MCT v4.3.1 的 darkmatter 常量，保留 licenses/OpenMCT-Apache-2.0.txt 和 licenses/OpenMCT-NOTICE.txt。现行工作台使用 IBM Carbon（Apache-2.0）、IBM Plex Sans（SIL OFL-1.1），概览指标卡结构适配自 shadcn/ui（MIT）。原始许可和图符来源随 frontend/public/licenses/ 分发，构建另生成 licenses/dependencies.md。不使用机构标志，不暗示背书。
+Worldview、Nature 图形指南、Park 等 Fig. 5 和 KSC 技术文档用于组织与排版参考。分发范围限于书目链接与本项目的中文对照，不含参考来源的截图、图件或模板。组件映射、版本和验收入口见 design-sources.md，领域系统、印刷图形及出版规范的定位见 report-edition.md。

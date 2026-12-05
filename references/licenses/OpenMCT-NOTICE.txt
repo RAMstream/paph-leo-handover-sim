@@ -1,0 +1,9 @@
+Open MCT v4.3.1 — darkmatter theme constants
+
+Open MCT, Copyright (c) 2014-2024, United States Government as represented by the Administrator of the National Aeronautics and Space Administration. All rights reserved.
+
+Source: https://github.com/nasa/openmct/blob/v4.3.1/src/styles/_constants-darkmatter.scss
+Upstream license notice: https://github.com/nasa/openmct/blob/v4.3.1/LICENSE.md
+Apache License, Version 2.0: OpenMCT-Apache-2.0.txt
+
+PAPH adaptation: selected darkmatter colors and typographic hierarchy are mapped to local CSS tokens, offline Chinese fonts, responsive navigation and the existing research tables. No Open MCT application framework, upstream screenshot, hosted font or NASA mark is distributed by this adaptation. No endorsement is implied.

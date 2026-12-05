@@ -1,0 +1,17 @@
+PAPH 星地切换工作台 · 第三方界面声明
+
+IBM Carbon Design System — Copyright IBM Corp. and contributors; Apache License 2.0.
+React 1.122.1, styles 1.121.0, icons-react 11.93.0. UI shell, forms, tables, tags, icons and styles are used locally under Apache-2.0. No IBM logo or endorsement.
+Source: https://github.com/carbon-design-system/carbon/tree/a2cee90e7ac2c531ba390be017ba1dcbb110ae21
+Pictogram: packages/pictograms/src/svg/satellite.svg from that revision, unmodified (SHA-256 6910f1aa28708ea70cc10b9a4046929ea8410ebf44ba9b7e27ef4f040fceef93). Display tint and size are applied in CSS. It is an illustration, not a measured position.
+License: /licenses/Carbon-Apache-2.0.txt
+
+shadcn/ui — Copyright (c) 2023 shadcn. MIT License.
+Reference: https://github.com/shadcn-ui/ui/blob/9c96bbc1bbcc076aa14f7cf55af1da479220f8bf/apps/v4/registry/new-york-v4/blocks/dashboard-01/components/section-cards.tsx
+Adaptation: card label, value and explanatory footer, responsive to available width; local model constants replace the example's commercial statistics. No sample dataset or screenshot is redistributed.
+License: /licenses/shadcn-MIT.txt
+
+IBM Plex Sans 2.0.0 — SIL Open Font License 1.1. Two unmodified upstream WOFF2 Latin1 subsets (Regular and SemiBold) are served locally. Chinese fonts are selected on the device, not redistributed. License: /licenses/Plex-OFL-1.1.txt
+
+The production build lists its bundled JavaScript dependencies at /licenses/dependencies.md.
+Design comparisons and local adaptations are documented in references/design-sources.md in the project source.

@@ -1,0 +1,23 @@
+scenario_id: tiny
+orbit_dataset_id: fixture
+duration_s: 20.0
+horizon_steps: 2
+candidate_limit: 2
+constellation:
+  num_planes: 1
+  sats_per_plane: 2
+sites:
+  - {id: site-01, lat_deg: 39.9042, lon_deg: 116.4074}
+  - {id: site-02, lat_deg: 40.1042, lon_deg: 116.4074}
+terminals:
+  - {id: UE-001, site_id: site-01, traffic_profile: &traffic {critical_bps: 64000, normal_bps: 1000000}}
+  - {id: UE-002, site_id: site-02, traffic_profile: *traffic}
+gateways:
+  - {id: GW-East, lat_deg: 31.2, lon_deg: 121.5, capacity_bps: 700000, base_terrestrial_ms: 14.0}
+  - {id: GW-North, lat_deg: 40.2, lon_deg: 116.8, capacity_bps: 700000, base_terrestrial_ms: 8.0}
+# In the 20 s smoke case the north feeder goes down just as initial confirmation is due.
+scenario:
+  start_fraction: 0.025
+  end_fraction: 0.075
+  gateway_id: GW-North
+  gateway_capacity_bps: 0

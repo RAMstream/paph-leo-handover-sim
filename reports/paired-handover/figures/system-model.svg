@@ -1,0 +1,442 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="464.88189pt" height="218pt" viewBox="0 0 464.88189 218" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-04T03:34:18.400624</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 218 
+L 464.88189 218 
+L 464.88189 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="line2d_1">
+    <path d="M 38.480315 96 
+L 77.480315 133 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #0f62fe; stroke-width: 1.9; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 38.480315 96 
+L 77.480315 60 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #0f62fe; stroke-width: 1.9; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_3">
+    <path d="M 116.480315 96 
+L 77.480315 133 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke-dasharray: 3.9,2.6; stroke-dashoffset: 0; stroke: #525252; stroke-width: 1.3"/>
+   </g>
+   <g id="line2d_4">
+    <path d="M 116.480315 96 
+L 77.480315 60 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke-dasharray: 3.9,2.6; stroke-dashoffset: 0; stroke: #525252; stroke-width: 1.3"/>
+   </g>
+   <g id="line2d_5">
+    <path d="M 77.480315 60 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 1.5; stroke-linecap: square"/>
+    <defs>
+     <path id="mb68ccf4472" d="M -3 3 
+L 3 3 
+L 3 -3 
+L -3 -3 
+z
+" style="stroke: #161616; stroke-width: 1.1; stroke-linejoin: miter"/>
+    </defs>
+    <g clip-path="url(#p4e7a6868bd)">
+     <use xlink:href="#mb68ccf4472" x="77.480315" y="60" style="fill: #ffffff; stroke: #161616; stroke-width: 1.1; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="line2d_6">
+    <path d="M 77.480315 133 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 1.5; stroke-linecap: square"/>
+    <defs>
+     <path id="me02902d62e" d="M 0 3 
+C 0.795609 3 1.55874 2.683901 2.12132 2.12132 
+C 2.683901 1.55874 3 0.795609 3 0 
+C 3 -0.795609 2.683901 -1.55874 2.12132 -2.12132 
+C 1.55874 -2.683901 0.795609 -3 0 -3 
+C -0.795609 -3 -1.55874 -2.683901 -2.12132 -2.12132 
+C -2.683901 -1.55874 -3 -0.795609 -3 0 
+C -3 0.795609 -2.683901 1.55874 -2.12132 2.12132 
+C -1.55874 2.683901 -0.795609 3 0 3 
+z
+" style="stroke: #161616; stroke-width: 1.1"/>
+    </defs>
+    <g clip-path="url(#p4e7a6868bd)">
+     <use xlink:href="#me02902d62e" x="77.480315" y="133" style="fill: #ffffff; stroke: #161616; stroke-width: 1.1"/>
+    </g>
+   </g>
+   <g id="line2d_7">
+    <path d="M 271.440945 96 
+L 256.620945 110.06 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #525252; stroke-width: 1.1; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_8">
+    <path d="M 247.260945 118.94 
+L 232.440945 133 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #525252; stroke-width: 1.1; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_9">
+    <path d="M 248.340945 112.5 
+L 252.340945 116.5 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 0.9; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_10">
+    <path d="M 251.540945 112.5 
+L 255.540945 116.5 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 0.9; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_11">
+    <path d="M 271.440945 96 
+L 256.620945 82.32 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #525252; stroke-width: 1.1; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_12">
+    <path d="M 247.260945 73.68 
+L 232.440945 60 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #525252; stroke-width: 1.1; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_13">
+    <path d="M 248.340945 80 
+L 252.340945 76 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 0.9; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_14">
+    <path d="M 251.540945 80 
+L 255.540945 76 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 0.9; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_15">
+    <path d="M 232.440945 60 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 1.5; stroke-linecap: square"/>
+    <g clip-path="url(#p4e7a6868bd)">
+     <use xlink:href="#mb68ccf4472" x="232.440945" y="60" style="fill: #ffffff; stroke: #161616; stroke-width: 1.1; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="line2d_16">
+    <path d="M 232.440945 133 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 1.5; stroke-linecap: square"/>
+    <g clip-path="url(#p4e7a6868bd)">
+     <use xlink:href="#me02902d62e" x="232.440945" y="133" style="fill: #ffffff; stroke: #161616; stroke-width: 1.1"/>
+    </g>
+   </g>
+   <g id="line2d_17">
+    <path d="M 154.96063 151 
+L 154.96063 11 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #c6c6c6; stroke-width: 0.5; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_18">
+    <path d="M 426.401575 96 
+L 387.401575 133 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #0f62fe; stroke-width: 1.9; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_19">
+    <path d="M 426.401575 96 
+L 387.401575 60 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #0f62fe; stroke-width: 1.9; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_20">
+    <path d="M 387.401575 60 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 1.5; stroke-linecap: square"/>
+    <g clip-path="url(#p4e7a6868bd)">
+     <use xlink:href="#mb68ccf4472" x="387.401575" y="60" style="fill: #ffffff; stroke: #161616; stroke-width: 1.1; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="line2d_21">
+    <path d="M 387.401575 133 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 1.5; stroke-linecap: square"/>
+    <g clip-path="url(#p4e7a6868bd)">
+     <use xlink:href="#me02902d62e" x="387.401575" y="133" style="fill: #ffffff; stroke: #161616; stroke-width: 1.1"/>
+    </g>
+   </g>
+   <g id="line2d_22">
+    <path d="M 309.92126 151 
+L 309.92126 11 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #c6c6c6; stroke-width: 0.5; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_23">
+    <path d="M 5 166 
+L 28 166 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #0f62fe; stroke-width: 1.9; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_24">
+    <path d="M 159.96063 166 
+L 182.96063 166 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke-dasharray: 3.9,2.6; stroke-dashoffset: 0; stroke: #525252; stroke-width: 1.3"/>
+   </g>
+   <g id="line2d_25">
+    <path d="M 314.92126 166 
+L 322.92126 166 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #525252; stroke-width: 1.1; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_26">
+    <path d="M 329.92126 166 
+L 337.92126 166 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #525252; stroke-width: 1.1; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_27">
+    <path d="M 322.42126 168.3 
+L 325.42126 163.7 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 0.9; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_28">
+    <path d="M 326.42126 168.3 
+L 329.42126 163.7 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 0.9; stroke-linecap: square"/>
+   </g>
+   <g id="line2d_29">
+    <path d="M 3 181 
+L 461.88189 181 
+" clip-path="url(#p4e7a6868bd)" style="fill: none; stroke: #161616; stroke-width: 0.7; stroke-linecap: square"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #0f62fe" x="3" y="16.56" transform="rotate(-0 3 16.56)">a</text>
+   </g>
+   <g id="text_2">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #161616" x="20" y="16.56" transform="rotate(-0 20 16.56)">准备</text>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #525252" x="20" y="31.92" transform="rotate(-0 20 31.92)">旧路服务，目标预留</text>
+   </g>
+   <g id="patch_2">
+    <path d="M 29.480315 98 
+L 34.480315 98 
+L 34.480315 94 
+L 29.480315 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 35.480315 99.5 
+L 41.480315 99.5 
+L 41.480315 92.5 
+L 35.480315 92.5 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 42.480315 98 
+L 47.480315 98 
+L 47.480315 94 
+L 42.480315 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #161616" x="30.480315" y="86.92" transform="rotate(-0 30.480315 86.92)">旧星</text>
+   </g>
+   <g id="patch_5">
+    <path d="M 107.480315 98 
+L 112.480315 98 
+L 112.480315 94 
+L 107.480315 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 113.480315 99.5 
+L 119.480315 99.5 
+L 119.480315 92.5 
+L 113.480315 92.5 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 120.480315 98 
+L 125.480315 98 
+L 125.480315 94 
+L 120.480315 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #161616" x="124.480315" y="86.92" transform="rotate(-0 124.480315 86.92)">目标星</text>
+   </g>
+   <g id="text_6">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #161616" x="77.480315" y="50.92" transform="rotate(-0 77.480315 50.92)">直连网关</text>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #161616" x="77.480315" y="147.92" transform="rotate(-0 77.480315 147.92)">终端</text>
+   </g>
+   <g id="text_8">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #0f62fe" x="157.96063" y="16.56" transform="rotate(-0 157.96063 16.56)">b</text>
+   </g>
+   <g id="text_9">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #161616" x="174.96063" y="16.56" transform="rotate(-0 174.96063 16.56)">确认</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #525252" x="174.96063" y="31.92" transform="rotate(-0 174.96063 31.92)">新关联已建立，交付中断</text>
+   </g>
+   <g id="patch_8">
+    <path d="M 184.440945 98 
+L 189.440945 98 
+L 189.440945 94 
+L 184.440945 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #525252; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 190.440945 99.5 
+L 196.440945 99.5 
+L 196.440945 92.5 
+L 190.440945 92.5 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #525252; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 197.440945 98 
+L 202.440945 98 
+L 202.440945 94 
+L 197.440945 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #525252; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #525252" x="185.440945" y="86.92" transform="rotate(-0 185.440945 86.92)">旧星</text>
+   </g>
+   <g id="patch_11">
+    <path d="M 262.440945 98 
+L 267.440945 98 
+L 267.440945 94 
+L 262.440945 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 268.440945 99.5 
+L 274.440945 99.5 
+L 274.440945 92.5 
+L 268.440945 92.5 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 275.440945 98 
+L 280.440945 98 
+L 280.440945 94 
+L 275.440945 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #161616" x="279.440945" y="86.92" transform="rotate(-0 279.440945 86.92)">目标星</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #161616" x="232.440945" y="50.92" transform="rotate(-0 232.440945 50.92)">直连网关</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #161616" x="232.440945" y="147.92" transform="rotate(-0 232.440945 147.92)">终端</text>
+   </g>
+   <g id="text_15">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #0f62fe" x="312.92126" y="16.56" transform="rotate(-0 312.92126 16.56)">c</text>
+   </g>
+   <g id="text_16">
+    <text style="font-weight: 700; font-size: 12px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #161616" x="329.92126" y="16.56" transform="rotate(-0 329.92126 16.56)">恢复</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #525252" x="329.92126" y="31.92" transform="rotate(-0 329.92126 31.92)">新路开始服务</text>
+   </g>
+   <g id="patch_14">
+    <path d="M 339.401575 98 
+L 344.401575 98 
+L 344.401575 94 
+L 339.401575 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #525252; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 345.401575 99.5 
+L 351.401575 99.5 
+L 351.401575 92.5 
+L 345.401575 92.5 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #525252; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 352.401575 98 
+L 357.401575 98 
+L 357.401575 94 
+L 352.401575 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #525252; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #525252" x="340.401575" y="86.92" transform="rotate(-0 340.401575 86.92)">旧星</text>
+   </g>
+   <g id="patch_17">
+    <path d="M 417.401575 98 
+L 422.401575 98 
+L 422.401575 94 
+L 417.401575 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_18">
+    <path d="M 423.401575 99.5 
+L 429.401575 99.5 
+L 429.401575 92.5 
+L 423.401575 92.5 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 430.401575 98 
+L 435.401575 98 
+L 435.401575 94 
+L 430.401575 94 
+z
+" clip-path="url(#p4e7a6868bd)" style="fill: #ffffff; stroke: #161616; stroke-width: 0.95; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_19">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #161616" x="434.401575" y="86.92" transform="rotate(-0 434.401575 86.92)">目标星</text>
+   </g>
+   <g id="text_20">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #161616" x="387.401575" y="50.92" transform="rotate(-0 387.401575 50.92)">直连网关</text>
+   </g>
+   <g id="text_21">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: middle; fill: #161616" x="387.401575" y="147.92" transform="rotate(-0 387.401575 147.92)">终端</text>
+   </g>
+   <g id="text_22">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #161616" x="35" y="169.42" transform="rotate(-0 35 169.42)">服务路径</text>
+   </g>
+   <g id="text_23">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #161616" x="189.96063" y="169.42" transform="rotate(-0 189.96063 169.42)">准备预留</text>
+   </g>
+   <g id="text_24">
+    <text style="font-size: 9px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #161616" x="344.92126" y="169.42" transform="rotate(-0 344.92126 169.42)">确认中断</text>
+   </g>
+   <g id="text_25">
+    <text style="font-weight: 700; font-size: 11px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #161616" x="5" y="202.18" transform="rotate(-0 5 202.18)">每交付 x bit</text>
+   </g>
+   <g id="text_26">
+    <text style="font-size: 11px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #161616" x="159.96063" y="201.855156" transform="rotate(-0 159.96063 201.855156)">卫星扣减  x/R  秒</text>
+   </g>
+   <g id="text_27">
+    <text style="font-size: 11px; font-family: 'Noto Sans CJK SC'; text-anchor: start; fill: #161616" x="314.92126" y="202.18" transform="rotate(-0 314.92126 202.18)">网关扣减  x  bit</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p4e7a6868bd">
+   <rect x="0" y="0" width="464.88189" height="218"/>
+  </clipPath>
+ </defs>
+</svg>
