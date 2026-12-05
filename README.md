@@ -55,8 +55,16 @@ pip install -r requirements.txt
 
 ### 2. 运行单元测试
 
+单终端核心测试：
+
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -p "test_core.py" -v
+```
+
+多终端工作台测试（需按 `reports/README.md` 执行 `uv sync` 安装依赖）：
+
+```bash
+uv run pytest
 ```
 
 ### 3. 一键复现全部仿真实验与图表

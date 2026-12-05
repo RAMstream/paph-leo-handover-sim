@@ -1,0 +1,7 @@
+# Normalize repository text files to LF across Windows/Linux/macOS
+* text=auto eol=lf
+
+# Preserve exact bytes for SHA-256 verified frozen reports, legacy archives, and fixtures
+reports/** -text -eol
+data/legacy/** -text -eol
+data/fixtures/** -text -eol
