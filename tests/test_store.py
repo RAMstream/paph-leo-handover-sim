@@ -1,6 +1,7 @@
 """Published small cases exercise the HTTP store's projections against original evidence."""
 from collections import Counter
 from importlib.resources import files
+import os
 from pathlib import Path
 import shutil
 from zipfile import ZipFile
@@ -115,6 +116,18 @@ def test_only_verified_declared_artifacts_are_downloaded(published, tmp_path):
     with pytest.raises(ApiError) as err:
         store.artifact('run', rid, 'config')
     assert err.value.status == 409 and str(tmp_path) not in str(err.value)
+
+
+def test_same_size_rewrite_invalidates_cached_download_hash(published):
+    store, rid, _ = published
+    path, _, _ = store.artifact('run', rid, 'config')
+    original = path.stat()
+    path.write_bytes(path.read_bytes().replace(b'tiny', b'edit', 1))
+    os.utime(path, ns=(original.st_atime_ns, original.st_mtime_ns + 1_000_000_000))
+    assert path.stat().st_size == original.st_size
+    with pytest.raises(ApiError) as err:
+        store.artifact('run', rid, 'config')
+    assert err.value.status == 409
 
 
 @pytest.mark.parametrize('bad', ['symlink', 'policy', 'axis', 'permuted-axis', 'path', 'listing-root'])
