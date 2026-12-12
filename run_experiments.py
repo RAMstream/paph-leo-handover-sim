@@ -13,6 +13,7 @@ PAPH 实验总控与一键出图脚本（run_experiments.py）
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Dict, List
 import yaml
@@ -330,14 +331,14 @@ def main() -> None:
         f"最强信号关键信令丢包率={baseline_results[0].critical_loss_pct:.2f}%"
     )
 
-    # 4. 测试场景：消融实验（逐一剥离机制）
+    # 4. 消融表的完整方案和对照表共用同一次运行，包括该次计时。
     ablation_policies = [
-        PAPHPolicy(test_env, cfg, name="PAPH 完整方案"),
         PAPHPolicy(test_env, cfg, name="消融: 去余量", use_margin=False),
         PAPHPolicy(test_env, cfg, name="消融: 去确认切换", use_mbb=False),
         PAPHPolicy(test_env, cfg, name="消融: 去触发重规划", use_event_trigger=False),
     ]
-    ablation_results = [run_simulation(p, test_env, cfg) for p in ablation_policies]
+    ablation_results = [replace(paph_full_res, policy_name="PAPH 完整方案")]
+    ablation_results.extend(run_simulation(p, test_env, cfg) for p in ablation_policies)
     ablation_df = pd.DataFrame([r.to_summary_dict() for r in ablation_results])
     ablation_df.to_csv(RESULTS_DIR / "ablation_study.csv", index=False, encoding="utf-8-sig")
 

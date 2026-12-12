@@ -209,6 +209,30 @@ def test_same_site_and_same_queued_bits_do_not_share_an_earlier_deadline():
     assert served(old.id) == pytest.approx(130 * 0.1)
 
 
+def test_critical_only_rollouts_share_service_but_keep_each_ues_demand_and_expiry():
+    cfg, snapshot, forecast = _case(active=A, normal=50.0, users=2)
+    first, second = snapshot.terminals
+    other = replace(first, id=second.id, normal_bps=100.0, generated_normal_bits=50.0,
+                    normal_queue=(QueueBatch(0.0, 2.0, 50.0),))
+
+    def holds(ue):
+        paths = generate_paths(replace(snapshot, terminals=(first, ue)), forecast, cfg)
+        return tuple(next(p for p in cols if p.actions[0] == 'hold' and p.proposal.requested_rate_bps == 80)
+                     for cols in paths.values())
+
+    a, b = holds(other)
+    assert a.segments is b.segments
+    assert a.proposal.ue_id != b.proposal.ue_id
+    assert a.satisfaction > b.satisfaction
+    assert a.normal_fraction == b.normal_fraction == 0
+
+    # A pending ordinary batch expiring inside the first step splits even
+    # a critical-only service interval, which affects its delay accounting.
+    a, b = holds(replace(other, normal_queue=(QueueBatch(-1.875, 0.125, 50.0),)))
+    assert a.segments[0].end_s == 0.5
+    assert b.segments[0].end_s == 0.125
+
+
 def test_distinct_normal_rates_cannot_share_a_different_critical_only_menu():
     cfg, snapshot, forecast = _case(normal=20.0, users=2, step=1.0)
     cfg = cfg.model_copy(update={'candidate_limit': 1})

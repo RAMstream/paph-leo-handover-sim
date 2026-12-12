@@ -151,7 +151,7 @@ class _Program:
 _Commitment = dict[tuple[int, int], float]
 _OwnCommitments = tuple[_Commitment, _Commitment]
 _FixedBudgets = tuple[np.ndarray, np.ndarray, _OwnCommitments]
-
+_NORMAL_DEADLINE_S = 2.0
 
 
 class _Window:
@@ -168,6 +168,13 @@ class _Window:
         rows = slice(offset, offset + self.rows)
         self.times = self.geometry.times_s[snapshot.tick:snapshot.tick + self.rows + 1]
         self.duration = float(self.times[-1] - self.times[0])
+        # Normal traffic can split a critical-only booking at an expiry inside a
+        # microstep. Check future arrivals once, then check existing batches per UE.
+        self.edges = frozenset(self.times.tolist())
+        self.normal_expiries_aligned = all(
+            t + _NORMAL_DEADLINE_S >= self.times[-1] or t + _NORMAL_DEADLINE_S in self.edges
+            for t in self.edges
+        )
         self.point_load, self.point_rate = forecast.load[rows], forecast.rate_bps[rows]
         self.load = forecast.budget_load[rows] if conservative and forecast.budget_load is not None else self.point_load
         self.rate = (forecast.budget_rate_bps[rows] if conservative and forecast.budget_rate_bps is not None
@@ -266,6 +273,7 @@ class _LinkModel:
         self._tails: dict[tuple[int, Link | None], _SteadyTail] = {}
         self._scores: dict[tuple, float] = {}
         self._local_cost: dict[tuple, float] = {}
+        self.critical_rollouts: dict[tuple, tuple] = {}
         self._radio: dict[tuple[int, int], tuple[np.ndarray, np.ndarray]] = {}
         self._outlets: dict[tuple[int, int], tuple[Link, ...]] = {}
 
@@ -647,11 +655,19 @@ class _Graph:
     def column(self, terminal: TerminalView, state: _State, choices: tuple[_Choice, ...], requested: float) -> CandidatePath:
         w = self.w
         normal_cap = w.normal_caps.get(terminal.id, 2 * terminal.normal_bps)
-        key = state, choices, requested, terminal.critical_queue, terminal.normal_queue, normal_cap
-        if key not in self._rollouts:
-            self._rollouts[key] = self._rollout(state, choices, requested, terminal.critical_queue,
-                                               terminal.normal_queue, normal_cap)
-        sequence, actions, segments, delivered_c, delivered_n, cost, failures, switches = self._rollouts[key]
+        # After the menu has been chosen, a critical-only path never serves
+        # ordinary bits. If no expiry splits a step, their volume cannot affect it.
+        key = state, choices, requested, terminal.critical_queue
+        if (requested == self.model.critical and w.normal_expiries_aligned
+                and all(b.expires_s in w.edges or b.expires_s >= w.times[-1] for b in terminal.normal_queue)):
+            cache = self.model.critical_rollouts
+        else:
+            cache = self._rollouts
+            key += terminal.normal_queue, normal_cap
+        if key not in cache:
+            cache[key] = self._rollout(state, choices, requested, terminal.critical_queue,
+                                       terminal.normal_queue, normal_cap)
+        sequence, actions, segments, delivered_c, delivered_n, cost, failures, switches = cache[key]
         future = (w.rows - 1) * w.cfg.dt_sim
         demand_c = future * self.model.critical + sum(batch.bits for batch in terminal.critical_queue)
         demand_n = future * self.normal + sum(batch.bits for batch in terminal.normal_queue)
@@ -749,7 +765,7 @@ class _Graph:
         w = self.w
         n = 1 + w.samples
         critical = _Queue(critical_queue, n, 0.5)
-        normal = _Queue(normal_queue, n, 2.0, normal_cap)
+        normal = _Queue(normal_queue, n, _NORMAL_DEADLINE_S, normal_cap)
         shortfalls = np.zeros(w.samples, dtype=bool)
         average, draws = (slice(1, None), w.samples) if w.samples else (slice(0, 1), 1)
         full = requested > self.model.critical

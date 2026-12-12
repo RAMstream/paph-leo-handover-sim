@@ -12,16 +12,34 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from dataclasses import dataclass, fields
+import hashlib
+import json
 import math
+import os
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from typing import Dict, List, Optional, Tuple
+from zipfile import BadZipFile
+import zlib
+
 import numpy as np
 
 EARTH_RADIUS_KM = 6371.0
 MU_EARTH = 398600.4418  # km^3 / s^2
 OMEGA_EARTH = 7.2921159e-5  # rad / s
 SPEED_OF_LIGHT_KM_S = 299792.458
+_CACHE_VERSION = 1
+
+
+def _trace_digest(key: str, arrays: Dict[str, np.ndarray]) -> str:
+    """把参数、数组类型、形状和内容一起校验，避免同名缓存损坏后继续使用。"""
+    digest = hashlib.sha256(key.encode())
+    for name, array in arrays.items():
+        digest.update(f"{name} {array.dtype.str} {array.shape}\n".encode())
+        if array.size:
+            digest.update(memoryview(np.ascontiguousarray(array)).cast("B"))
+    return digest.hexdigest()
 
 
 @dataclass
@@ -40,40 +58,39 @@ class OrbitTrace:
     prop_delay_ms: np.ndarray      # (T, N) 端到端单向传播+星间+地面出口基础时延 (ms)
     downstream_bias_ms: np.ndarray # (N,)   不同轨道面/信关站出口导致的下游基础时延差异 (ms)
 
-    def save_npz(self, path: str | Path) -> None:
+    def save_npz(self, path: str | Path, *, cache_key: str | None = None) -> None:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(
-            path,
-            times_s=self.times_s,
-            dt_sim=np.array([self.dt_sim]),
-            sat_ids=np.array(self.sat_ids),
-            elevation_deg=self.elevation_deg,
-            slant_range_km=self.slant_range_km,
-            doppler_khz=self.doppler_khz,
-            rem_vis_sec=self.rem_vis_sec,
-            gw_reachable=self.gw_reachable,
-            isl_hops=self.isl_hops,
-            prop_delay_ms=self.prop_delay_ms,
-            downstream_bias_ms=self.downstream_bias_ms,
-        )
+        arrays = {f.name: np.asarray(getattr(self, f.name)) for f in fields(self)}
+        arrays["dt_sim"] = np.array([self.dt_sim])
+        if cache_key is None:
+            np.savez_compressed(path, **arrays)
+            return
+
+        # 频繁读取的本地缓存免压缩。写完并关闭临时文件后再替换旧缓存。
+        stream = NamedTemporaryFile(dir=path.parent, suffix=".npz", delete=False)
+        temporary = Path(stream.name)
+        try:
+            with stream:
+                np.savez(stream, **arrays, key=cache_key, sha256=_trace_digest(cache_key, arrays))
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
     @classmethod
-    def load_npz(cls, path: str | Path) -> "OrbitTrace":
+    def load_npz(cls, path: str | Path, *, cache_key: str | None = None) -> "OrbitTrace":
         data = np.load(path, allow_pickle=False)
-        return cls(
-            times_s=data["times_s"],
-            dt_sim=float(data["dt_sim"][0]),
-            sat_ids=[str(s) for s in data["sat_ids"]],
-            elevation_deg=data["elevation_deg"],
-            slant_range_km=data["slant_range_km"],
-            doppler_khz=data["doppler_khz"],
-            rem_vis_sec=data["rem_vis_sec"],
-            gw_reachable=data["gw_reachable"],
-            isl_hops=data["isl_hops"],
-            prop_delay_ms=data["prop_delay_ms"],
-            downstream_bias_ms=data["downstream_bias_ms"],
-        )
+        if isinstance(data, np.ndarray):
+            raise ValueError("轨道缓存需要 NPZ 文件")
+        with data:
+            key = data["key"].item() if "key" in data.files else None
+            if cache_key is not None and key != cache_key:
+                raise ValueError("轨道缓存与当前参数不匹配")
+            arrays = {f.name: data[f.name] for f in fields(cls)}
+            if key is not None and data["sha256"].item() != _trace_digest(key, arrays):
+                raise ValueError("轨道缓存校验失败")
+        return cls(dt_sim=float(arrays.pop("dt_sim").item()),
+                   sat_ids=arrays.pop("sat_ids").tolist(), **arrays)
 
 
 def _geodetic_to_ecef(lat_deg: float, lon_deg: float, alt_km: float = 0.0) -> Tuple[np.ndarray, np.ndarray]:
@@ -174,7 +191,7 @@ def _propagate_walker_delta(
 
 
 def _propagate_tle_sgp4(
-    tle_path: str | Path,
+    tle_data: bytes,
     times_s: np.ndarray,
     time_offset_s: float,
     max_sats: int = 400,
@@ -190,7 +207,7 @@ def _propagate_tle_sgp4(
             "使用 TLE 模式需要安装 sgp4 库：请运行 `pip install sgp4`，或将配置改为 mode: synthetic。"
         ) from exc
 
-    lines = [ln.strip() for ln in Path(tle_path).read_text(encoding="utf-8").splitlines() if ln.strip()]
+    lines = [ln.strip() for ln in tle_data.decode("utf-8").splitlines() if ln.strip()]
     sats = []
     sat_ids = []
     i = 0
@@ -204,7 +221,7 @@ def _propagate_tle_sgp4(
             i += 1
 
     if not sats:
-        raise ValueError(f"未能从 {tle_path} 解析出有效 TLE 数据。")
+        raise ValueError("未能从指定的星历文件解析出有效 TLE 数据。")
 
     # 基准历元：2026-06-01 00:00:00 UTC
     jd0, fr0 = jday(2026, 6, 1, 0, 0, 0.0)
@@ -241,31 +258,61 @@ def build_orbit_trace(
     生成或加载离线预计算的轨道轨迹。
     额外多计算 extra_horizon_s，保证仿真末尾的预测窗口 H·Δt 仍具备完整星历。
     """
-    if cache_path is not None and Path(cache_path).exists():
-        return OrbitTrace.load_npz(cache_path)
-
     sim_cfg = cfg["simulation"]
     con_cfg = cfg["constellation"]
 
     dt_sim = float(sim_cfg["dt_sim"])
     duration_s = float(sim_cfg["duration_s"]) + float(extra_horizon_s)
     min_elev_deg = float(sim_cfg["min_elev_deg"])
-    times_s = np.arange(0.0, duration_s + 1e-9, dt_sim, dtype=np.float64)
-
     mode = con_cfg.get("mode", "synthetic")
-    if mode == "tle" and Path(con_cfg.get("tle_path", "")).exists():
-        sat_ecef, sat_ids, plane_idx = _propagate_tle_sgp4(
-            con_cfg["tle_path"], times_s, time_offset_s
-        )
-    else:
-        sat_ecef, sat_ids, plane_idx = _propagate_walker_delta(
-            times_s=times_s,
-            time_offset_s=time_offset_s,
+    if mode == "tle":
+        tle_path = Path(con_cfg.get("tle_path") or "")
+        if not tle_path.is_file():
+            raise FileNotFoundError(f"找不到 TLE 星历文件 {tle_path}，请检查 constellation.tle_path。")
+        if cache_path is not None and Path(cache_path).resolve() == tle_path.resolve():
+            raise ValueError("轨道缓存不能覆盖 TLE 星历文件")
+        # 缓存指纹和外推读取同一份星历，避免文件在两次读取之间变化。
+        tle_data = tle_path.read_bytes()
+    elif mode == "synthetic":
+        walker = dict(
             altitude_km=float(con_cfg["altitude_km"]),
             inclination_deg=float(con_cfg["inclination_deg"]),
             num_planes=int(con_cfg["num_planes"]),
             sats_per_plane=int(con_cfg["sats_per_plane"]),
         )
+    else:
+        raise ValueError(f"未知的 constellation.mode {mode!r}，请使用 synthetic 或 tle。")
+
+    gateways = con_cfg.get("gateways", [])
+    cache_key = None
+    if cache_path is not None:
+        if mode == "tle":
+            from importlib.metadata import PackageNotFoundError, version
+
+            try:
+                sgp4_version = version("sgp4")
+            except PackageNotFoundError:
+                sgp4_version = None
+            source = (sgp4_version, hashlib.sha256(tle_data).hexdigest())
+        else:
+            source = walker
+        inputs = (
+            _CACHE_VERSION, np.__version__, mode, source, float(time_offset_s), dt_sim, duration_s, min_elev_deg,
+            float(con_cfg["user_lat_deg"]), float(con_cfg["user_lon_deg"]),
+            [(float(g["lat_deg"]), float(g["lon_deg"]), float(g.get("base_terrestrial_ms", 10.0)))
+             for g in gateways],
+        )
+        cache_key = hashlib.sha256(json.dumps(inputs, sort_keys=True).encode()).hexdigest()
+        try:
+            return OrbitTrace.load_npz(cache_path, cache_key=cache_key)
+        except (OSError, ValueError, KeyError, EOFError, BadZipFile, zlib.error):
+            pass  # 旧格式、输入已变或内容损坏，按当前参数重建。
+
+    times_s = np.arange(0.0, duration_s + 1e-9, dt_sim, dtype=np.float64)
+    if mode == "tle":
+        sat_ecef, sat_ids, plane_idx = _propagate_tle_sgp4(tle_data, times_s, time_offset_s)
+    else:
+        sat_ecef, sat_ids, plane_idx = _propagate_walker_delta(times_s, time_offset_s, **walker)
 
     user_pos, user_up = _geodetic_to_ecef(
         float(con_cfg["user_lat_deg"]), float(con_cfg["user_lon_deg"])
@@ -288,7 +335,6 @@ def build_orbit_trace(
     doppler_khz = (-radial_vel_km_s / SPEED_OF_LIGHT_KM_S) * 12e6
 
     # 计算各信关站可达性与星间链路（ISL）跳数及基础端到端传播时延
-    gateways = con_cfg.get("gateways", [])
     best_gw_delay_ms = np.full((T, N), np.inf, dtype=np.float64)
     gw_direct_vis = np.zeros((T, N), dtype=bool)
     gw_min_elev = 15.0
@@ -362,5 +408,5 @@ def build_orbit_trace(
     )
 
     if cache_path is not None:
-        trace.save_npz(cache_path)
+        trace.save_npz(cache_path, cache_key=cache_key)
     return trace

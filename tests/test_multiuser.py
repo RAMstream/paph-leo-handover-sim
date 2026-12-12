@@ -5,7 +5,8 @@ import pytest
 
 from paph.config import scenario_config
 from paph.environment.scenario import build_world
-from paph.simulation.engine import SimulationCancelled, run_simulation
+from paph.planning.predictor import RollingPredictor
+from paph.simulation.engine import SimulationCancelled, _Runtime, run_simulation
 from paph.simulation.types import Link, Proposal, ProposalBatch
 
 
@@ -29,6 +30,29 @@ def _fixture(**overrides):
                         site_attenuation_db=np.zeros_like(world.site_attenuation_db),
                         satellite_fault=np.zeros_like(world.satellite_fault),
                         gateway_fault=np.zeros_like(world.gateway_fault))
+
+
+def test_observe_every_microstep_but_only_snapshot_decisions(monkeypatch):
+    cfg, world = _fixture(duration_s=20.0)
+    observed, snapshots = [], []
+    observe, snapshot = RollingPredictor.observe_frame, _Runtime._snapshot
+
+    def record_observation(self, frame, decision_index, associations):
+        observed.append((frame.tick, decision_index))
+        return observe(self, frame, decision_index, associations)
+
+    def record_snapshot(self, frame, rates, floors):
+        snapshots.append(frame.tick)
+        return snapshot(self, frame, rates, floors)
+
+    monkeypatch.setattr(RollingPredictor, "observe_frame", record_observation)
+    monkeypatch.setattr(_Runtime, "_snapshot", record_snapshot)
+    result = run_simulation(FixedRoutes(dict.fromkeys(world.terminal_ids, A)), world, cfg)
+    decisions = [event["tick"] for event in result.events if event["type"] == "decision"]
+    ticks = range(round(cfg.duration_s / cfg.dt_sim))
+    assert 1 < len(decisions) < len(ticks)
+    assert snapshots == decisions
+    assert observed == [(tick, sum(d < tick for d in decisions)) for tick in ticks]
 
 
 def test_shared_gateway_caps_service_across_sites():

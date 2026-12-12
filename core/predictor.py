@@ -154,84 +154,62 @@ class RollingPredictor:
         """
         生成未来 H 个规划步 (t + Δt ... t + H·Δt) 的预测矩阵与不确定度矩阵。
         """
-        T, N = self.orbit.elevation_deg.shape
-        elev = np.zeros((horizon_H, N), dtype=np.float32)
-        rem_vis = np.zeros((horizon_H, N), dtype=np.float32)
-        gw_reach = np.zeros((horizon_H, N), dtype=bool)
-        pred_delay = np.zeros((horizon_H, N), dtype=np.float32)
-        pred_load = np.zeros((horizon_H, N), dtype=np.float32)
-        sigma_load = np.zeros((horizon_H, N), dtype=np.float32)
-        pred_outage = np.zeros((horizon_H, N), dtype=np.float32)
-        sigma_outage = np.zeros((horizon_H, N), dtype=np.float32)
+        if horizon_H < 0:
+            raise ValueError("horizon_H 不能为负数")
+        # 每行对应一个未来规划步。超出离线轨迹的步继续使用最后一帧几何。
+        steps = np.arange(1, horizon_H + 1)
+        ticks = np.minimum(tick + steps * self.step_ticks, len(self.orbit.elevation_deg) - 1)
+        elev = self.orbit.elevation_deg[ticks]
+        gw_reach = self.orbit.gw_reachable[ticks]
 
         calib_mu = self._calibrated_mean()
-        # 当前时刻观测到的负载（不可见星退回校准均值）
         vis_now = self.orbit.elevation_deg[tick] >= (self.env.min_elev_deg - 3.0)
         cur_load = np.where(vis_now, self.env.true_load[tick], calib_mu)
-
-        # 冷启动不确定度膨胀因子：观测越少，不确定度 σ 越大
         cold_factor = np.where(self.obs_count < 4, 1.35, 1.0).astype(np.float32)
         sigma_step = np.sqrt(self.var_est) * cold_factor
 
-        for h in range(1, horizon_H + 1):
-            ft = min(T - 1, tick + h * self.step_ticks)
-            el_h = self.orbit.elevation_deg[ft]
-            rv_h = self.orbit.rem_vis_sec[ft]
-            gw_h = self.orbit.gw_reachable[ft]
-            prop_h = self.orbit.prop_delay_ms[ft]
+        # 逐步系数沿卫星轴广播。负载和短期风险用单精度，合成概率用双精度。
+        h = range(1, horizon_H + 1)
+        phi_h = np.array([self.phi ** i for i in h], dtype=np.float32)[:, None]
+        denom = max(1.0 - self.phi ** 2, 1e-6)
+        var_scale = np.array([math.sqrt((1.0 - self.phi ** (2 * i)) / denom) for i in h],
+                             dtype=np.float32)[:, None]
+        decay = np.array([math.exp(-(i * self.dt_plan) / 22.0) for i in h], dtype=np.float32)[:, None]
+        pred_load = np.clip(calib_mu + phi_h * (cur_load - calib_mu), 0.05, 0.98)
+        sigma_load = np.clip(sigma_step * var_scale, 0.03, 0.35)
 
-            # 1. AR(1) 统计外推：期望向均值回归，不确定度随步长 h 单调增大
-            phi_h = self.phi ** h
-            mu_h = np.clip(calib_mu + phi_h * (cur_load - calib_mu), 0.05, 0.98)
-            var_scale = math.sqrt((1.0 - self.phi ** (2 * h)) / max(1.0 - self.phi ** 2, 1e-6))
-            sig_l_h = np.clip(sigma_step * var_scale, 0.03, 0.35)
+        # M/M/1 排队时延与可达出口的传播时延。
+        q_ms = 9.0 * pred_load / np.maximum(1.0 - np.minimum(pred_load, 0.95), 0.05)
+        pred_delay = np.where(gw_reach, self.orbit.prop_delay_ms[ticks] + q_ms, 999.0)
 
-            # 2. 预测端到端时延（含 M/M/1 排队时延）
-            q_ms = 9.0 * mu_h / np.maximum(1.0 - np.minimum(mu_h, 0.95), 0.05)
-            d_h = np.where(gw_h, prop_h + q_ms, 999.0)
-
-            # 3. 预测中断概率 Ô_t：由三部分风险合成
-            #    (a) 低仰角边缘雨衰/遮挡风险（仰角越接近 θ_min，受雨衰与快衰落击穿概率越高）
-            el_margin = el_h - self.env.min_elev_deg
-            p_edge = 1.0 / (1.0 + np.exp(0.65 * (el_margin - 2.0)))
-            p_edge = np.where(el_h < self.env.min_elev_deg, 1.0, p_edge * 0.25)
-
-            #    (b) 过载尾风险 P(L_{t+h} >= 0.89)
-            z_cong = (0.89 - mu_h) / np.maximum(sig_l_h, 0.02)
-            p_cong = 1.0 - norm.cdf(z_cong)
-
-            #    (c) 短期异常记忆衰减 + 极小本底随机故障率
-            p_anom = self.anomaly_risk * math.exp(-(h * self.dt_plan) / 22.0)
-            p_base = 0.001
-
-            # 独立风险合成：1 - Π(1 - p_i)
-            p_out = 1.0 - (1.0 - np.clip(p_edge, 0.0, 1.0)) * (1.0 - np.clip(p_cong, 0.0, 1.0)) * (
-                1.0 - np.clip(p_anom, 0.0, 0.95)
-            ) * (1.0 - p_base)
-            p_out = np.where((el_h < self.env.min_elev_deg) | (~gw_h), 0.995, np.clip(p_out, 0.0005, 0.995))
-
-            # 中断风险自身的不确定度 σ_O（随步长增长，且在边缘仰角/高负载波动区更大）
-            sig_o_h = np.clip(0.008 * math.sqrt(h) + 0.30 * p_out * (1.0 - p_out) + 0.20 * sig_l_h, 0.005, 0.30)
-
-            elev[h - 1] = el_h
-            rem_vis[h - 1] = rv_h
-            gw_reach[h - 1] = gw_h
-            pred_delay[h - 1] = d_h
-            pred_load[h - 1] = mu_h
-            sigma_load[h - 1] = sig_l_h
-            pred_outage[h - 1] = p_out
-            sigma_outage[h - 1] = sig_o_h
+        # 边缘遮挡、过载尾风险、短期异常记忆和本底故障率独立合成。
+        below = elev < self.env.min_elev_deg
+        el_margin = elev - self.env.min_elev_deg
+        p_edge = 1.0 / (1.0 + np.exp(0.65 * (el_margin - 2.0)))
+        p_edge = np.where(below, 1.0, p_edge * 0.25)
+        z_cong = (0.89 - pred_load) / np.maximum(sigma_load, 0.02)
+        p_cong = 1.0 - norm.cdf(z_cong)
+        p_anom = self.anomaly_risk * decay
+        p_base = 0.001
+        p_out = 1.0 - (1.0 - np.clip(p_edge, 0.0, 1.0)) * (1.0 - np.clip(p_cong, 0.0, 1.0)) * (
+            1.0 - np.clip(p_anom, 0.0, 0.95)
+        ) * (1.0 - p_base)
+        p_out = np.where(below | ~gw_reach, 0.995, np.clip(p_out, 0.0005, 0.995))
+        sigma_outage = np.clip(
+            0.008 * np.sqrt(steps[:, None]) + 0.30 * p_out * (1.0 - p_out) + 0.20 * sigma_load,
+            0.005, 0.30,
+        )
 
         return ForecastWindow(
             start_tick=tick,
             horizon_H=horizon_H,
             step_ticks=self.step_ticks,
             elev_deg=elev,
-            rem_vis_sec=rem_vis,
+            rem_vis_sec=self.orbit.rem_vis_sec[ticks],
             gw_reachable=gw_reach,
             pred_delay_ms=pred_delay,
             pred_load=pred_load,
             sigma_load=sigma_load,
-            pred_outage=pred_outage,
-            sigma_outage=sigma_outage,
+            pred_outage=p_out.astype(np.float32),
+            sigma_outage=sigma_outage.astype(np.float32),
         )

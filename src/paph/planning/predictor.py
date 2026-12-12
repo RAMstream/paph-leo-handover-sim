@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -14,7 +14,7 @@ from paph.environment.channel import compute_rate_bps
 from paph.environment.orbit import OrbitGeometry
 from paph.environment.scenario import PhysicalFrame
 from paph.planning.calibration import ARPrior, CalibrationKey, FrozenCalibration
-from paph.simulation.types import DecisionSnapshot, ForecastView
+from paph.simulation.types import DecisionSnapshot, ForecastView, Link
 
 _EWMA_ALPHA = 0.25
 _SAMPLE_COUNT = 32
@@ -112,13 +112,21 @@ class RollingPredictor:
             self._partial_rows = 0
 
     def observe(self, snapshot: DecisionSnapshot) -> ObservationInfo:
+        """Observe an existing decision snapshot, including its settled associations."""
+        if snapshot.frame.tick != snapshot.tick:
+            raise ValueError('observation tick or geometry does not match the predictor')
+        associations = ((ue.id, ue.site_id, ue.active) for ue in snapshot.terminals)
+        return self.observe_frame(snapshot.frame, snapshot.decision_index, associations)
+
+    def observe_frame(
+        self, frame: PhysicalFrame, decision_index: int, associations: Iterable[tuple[str, str, Link | None]],
+    ) -> ObservationInfo:
         """Score the previously issued one-tick forecasts, then assimilate this frame.
 
         Called on every physical microstep before evaluating the common decision trigger.
         On a gap the stale forecast is not scored and a partial innovation block is dropped.
         """
-        frame = snapshot.frame
-        if frame.geometry is not self.geometry or frame.tick != snapshot.tick:
+        if frame.geometry is not self.geometry:
             raise ValueError('observation tick or geometry does not match the predictor')
         previous = self._frame
         if previous is not None and frame.tick <= previous.tick:
@@ -130,12 +138,12 @@ class RollingPredictor:
             load_error = self._load.residual(frame.background_load)
             attenuation_error = self._attenuation.residual(frame.site_attenuation_db)
             if self._load.variance is not None:
-                for terminal in snapshot.terminals:
-                    if terminal.active is not None:
-                        sat = self.geometry.full_sat_index[terminal.active.sat_id]
-                        site = self.geometry.site_index[terminal.site_id]
-                        deviations[terminal.id] = max(self._load.deviation(load_error, sat),
-                                                      self._attenuation.deviation(attenuation_error, site))
+                for uid, site_id, active in associations:
+                    if active is not None:
+                        sat = self.geometry.full_sat_index[active.sat_id]
+                        site = self.geometry.site_index[site_id]
+                        deviations[uid] = max(self._load.deviation(load_error, sat),
+                                              self._attenuation.deviation(attenuation_error, site))
             if self.calibration is not None:
                 self._record(load_error, attenuation_error)
         else:
@@ -144,7 +152,7 @@ class RollingPredictor:
         self._load.update(frame.background_load, load_error)
         self._attenuation.update(frame.site_attenuation_db, attenuation_error)
         self._frame = frame
-        self._decision_index = snapshot.decision_index
+        self._decision_index = decision_index
         return ObservationInfo(MappingProxyType(deviations))
 
     def _sample_states(

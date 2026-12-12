@@ -28,3 +28,16 @@
 ## 研究证据入口
 
 方法论文的版本、获取链接、哈希和分发许可见 [manifest.json](manifest.json) 与 [RIGHTS.txt](RIGHTS.txt)。主实验的协议与统计方向见 [`study.yaml`](../src/paph/resources/configs/benchmarks/study.yaml) 及正式发布的 `artifacts/benchmarks/<profile>/manifest.json`。计时附件分列完整复测、笔记本子集及假设同负载下每次规划提速 2.30 倍的换算。
+
+## 离线仿真实现与核验
+
+以下定位均以本仓库 `c346e9d9391ff4d8ddba3047c626a67a8bfccc78` 为准。PAPH-LEO-Handover-Sim Contributors，2026，[MIT 许可](../LICENSE)允许复制、修改与再分发，副本保留版权及许可全文。下表记录本次改动。
+
+| 位置与来源 | 沿用内容、改动与理由 | 实际输入与验收入口 |
+|---|---|---|
+| `core/predictor.py:RollingPredictor.forecast`、`baselines/policies.py:PAPHPolicy` | 保留 AR(1)、EWMA、冷启动系数、排队时延和风险合成公式。按窗口批量计算以减少逐步调用，保留末帧截断与输出精度。 | `config/scenarios.yaml` 的验证和测试场景 → `tests/test_core.py` 与 `run_experiments.py:main` 的逐微步轨迹、非计时指标和五组 H/K 计时 |
+| `core/planner.py:MarginDPPlanner._filter_candidates`、`solve` | 沿用门限、候选排序、首步排除、增量尾值和逆向递推顺序。按窗口筛选，短候选列表用 Python 数值递推，减少数组标量转换。 | 同一批预测窗口 → `tests/test_core.py`，核对主备序列、代价、窗口存活概率、增量标记与仿真轨迹 |
+| `env/orbit.py:build_orbit_trace`；`src/paph/environment/orbit.py:_cache_key`、`_read_cache`、`_write_cache` | 沿用 Walker-Delta 和 SGP4 外推及多终端缓存校验方式。单终端缓存按轨道输入和星历内容核验，原子写入，防止调参后误用旧轨迹。指定 TLE 时检查文件。 | `config/scenarios.yaml`、本地星历与临时 NPZ → `tests/test_orbit_cache.py` |
+| `run_experiments.py:main`、`sim_engine.py:SimulationResult` | 对照与消融中的完整 PAPH 使用同一场景、参数和种子。复用该次运行的轨迹、指标和计时，五组预算仍各自实测。 | `config/scenarios.yaml` 测试场景 → 对照表末行、消融表首行及 `realtime_budget.csv` |
+| `src/paph/simulation/engine.py:_Runtime.tick`、`src/paph/planning/predictor.py:RollingPredictor.observe` | 每微步仍按结算、观测、触发的顺序推进。仅在触发决策时复制完整队列与资源账本，保留观测接口和决策计时边界。 | `study.yaml` 的 smoke 双终端场景与 `nominal` 场景 → `tests/test_multiuser.py`、`tests/test_forecast.py`，对照事件、轨迹与汇总 |
+| `src/paph/planning/paths.py:_Graph.column`、`_rollout`、`_project_fifo` 和 `_GraphPool.for_terminal` | 沿用单次决策内的路径缓存和两级 FIFO。仅当普通业务到期不会切分微步时，允许相同物理模型、状态、动作和关键队列的终端复用只服务关键业务的路径推演。各终端单独计算满足率、提案与资源列。 | `tests/test_paths.py`、`tests/test_coordinated.py`；`study.yaml` 的 demo 校准、nominal 第 30 微步 → `benchmark/scaling.py:_freeze`、`_decision`，逐项比对候选与调度 |
