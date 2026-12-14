@@ -262,10 +262,11 @@ class _Runtime:
             q.expire(now)
         floors = self._enqueue(tick, now, rates)
         self._record(self.admission.settle(now, frame, floors, self._debt(), self.decision_index))
-        snapshot = self._snapshot(frame, rates, floors)
-        observation = self.predictor.observe(snapshot)
+        associations = ((uid, state.site_id, state.active) for uid, state in self.states.items())
+        observation = self.predictor.observe_frame(frame, self.decision_index, associations)
         trigger = self._trigger(frame, observation.standardized_deviations)
         if trigger is not None:
+            snapshot = self._snapshot(frame, rates, floors)
             self._decide(selector, snapshot, floors, trigger, check_cancel)
         while now < end:
             next_ = self._next(now, end)

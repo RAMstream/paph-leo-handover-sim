@@ -59,6 +59,7 @@ pip install -r requirements.txt
 
 ```bash
 python -m unittest discover -s tests -p "test_core.py" -v
+python -m unittest discover -s tests -p "test_orbit_cache.py" -v
 ```
 
 多终端工作台测试（需按 `reports/README.md` 执行 `uv sync` 安装依赖）：
@@ -75,6 +76,10 @@ python run_experiments.py
 
 运行完成后，结果表格输出在 `results/*.csv`，高清图表输出在 `results/figures/*.png`。
 
+对照表和消融表中的完整 PAPH 共用一次仿真及其计时。实时性预算表的五组 H、K 分别运行。比较本机耗时前，先运行一次生成轨道缓存，后续使用相同配置重复计时。单次规划耗时包含更新与预测、候选筛选和动态规划。预算占比按最大规划耗时加规划时刻的平均模拟信令开销，再除以规划周期计算。
+
+单终端轨道缓存位于 `data/precomputed_trace_*.npz`。轨道输入、星历内容或相关依赖版本变化时，程序自动重建缓存。旧格式或校验失败的缓存也会重建。本地缓存采用免压缩格式，磁盘占用会增加。
+
 ### 4. （可选）切换为 CelesTrak 真实 Starlink TLE 星历回放
 
 默认 Walker-Delta 星座含 864 颗卫星，高度 550 km，轨道倾角 53°，可离线运行。使用 Starlink 的公开轨道根数时：
@@ -84,7 +89,7 @@ pip install sgp4
 python scripts/fetch_tle.py
 ```
 
-然后在 `config/scenarios.yaml` 中将 `constellation.mode` 修改为 `"tle"` 后重新运行 `python run_experiments.py`。
+然后在 `config/scenarios.yaml` 中将 `constellation.mode` 修改为 `"tle"`，从仓库根目录重新运行 `python run_experiments.py`。找不到星历时程序会停止。请检查 `constellation.tle_path` 指向的文件，或将模式改回 `"synthetic"` 使用内置星座。
 
 ---
 

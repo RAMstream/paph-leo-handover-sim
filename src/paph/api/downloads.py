@@ -35,7 +35,8 @@ def artifact_key(value: str) -> str:
 
 def signature(path: Path) -> tuple[int, ...]:
     st = path.stat()
-    return st.st_dev, st.st_ino, st.st_ctime_ns, st.st_size
+    # On Windows ctime is the creation time, even after an in-place rewrite.
+    return st.st_dev, st.st_ino, st.st_ctime_ns, st.st_mtime_ns, st.st_size
 
 
 @lru_cache(maxsize=8192)

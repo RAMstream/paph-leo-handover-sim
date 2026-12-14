@@ -105,53 +105,40 @@ class MarginDPPlanner:
 
         return self.alpha * d_norm + self.gamma * l_eff + self.delta * o_eff
 
-    def _filter_candidates(
+    def _candidate_layers(
         self,
         fw: ForecastWindow,
-        h_idx: int,
-        exclude_sats: Optional[set[int]] = None,
-    ) -> np.ndarray:
-        """
-        可行性筛选与候选规模控制（|C_t| <= K）。
-        若开启余量模式，先用加余量门限筛选；若极端时刻无满足星，则平滑回退至物理基础门限。
-        """
-        el = fw.elev_deg[h_idx]
-        rv = fw.rem_vis_sec[h_idx]
-        gw = fw.gw_reachable[h_idx]
-        ld = fw.pred_load[h_idx]
-
+        layers: int,
+        exclude_first_step: Optional[set[int]],
+    ) -> List[List[int]]:
+        """批量筛选各层，只对没有余量候选的层放宽到物理门限。"""
+        el = fw.elev_deg[:layers]
+        gw = fw.gw_reachable[:layers]
         if self.use_margin:
             mask = (
                 (el >= self.min_elev_deg + self.elev_margin_deg)
-                & (rv >= self.min_rem_vis_s)
+                & (fw.rem_vis_sec[:layers] >= self.min_rem_vis_s)
                 & gw
-                & (ld < 0.90)
+                & (fw.pred_load[:layers] < 0.90)
             )
-            cands = np.where(mask)[0]
-            if len(cands) == 0:
-                # 兜底放宽至物理可行集，防止空候选集崩溃
-                mask = (el >= self.min_elev_deg) & gw
-                cands = np.where(mask)[0]
+            empty = ~mask.any(axis=1)
+            if empty.any():
+                mask[empty] = (el[empty] >= self.min_elev_deg) & gw[empty]
         else:
             mask = (el >= self.min_elev_deg) & gw
-            cands = np.where(mask)[0]
 
-        if exclude_sats and h_idx == 0 and len(cands) > 1:
-            filtered = np.array([s for s in cands if int(s) not in exclude_sats], dtype=np.int32)
-            if len(filtered) > 0:
-                cands = filtered
-
-        if len(cands) == 0:
-            # 极端保底：取仰角最高的一颗星
-            cands = np.array([int(np.argmax(el))], dtype=np.int32)
-
-        if len(cands) > self.K:
-            # 按单步综合代价排序，保留前 K 颗最优候选
-            scores = np.array([self._node_stage_cost(fw, h_idx, int(s)) for s in cands], dtype=np.float64)
-            top_idx = np.argsort(scores)[: self.K]
-            cands = cands[top_idx]
-
-        return cands.astype(np.int32)
+        result = []
+        for h, row in enumerate(mask):
+            cands = row.nonzero()[0].tolist()
+            if not cands:
+                cands = [int(np.argmax(el[h]))]
+            elif h == 0 and exclude_first_step and len(cands) > 1:
+                cands = [s for s in cands if s not in exclude_first_step] or cands
+            if len(cands) > self.K:
+                scores = [self._node_stage_cost(fw, h, s) for s in cands]
+                cands = [cands[i] for i in np.argsort(scores)[:self.K]]
+            result.append(cands)
+        return result
 
     def solve(
         self,
@@ -178,10 +165,7 @@ class MarginDPPlanner:
 
         # 阶段 1：逐层候选筛选
         t_f0 = time.perf_counter()
-        cand_layers: List[np.ndarray] = [
-            self._filter_candidates(fw, h, exclude_first_step if h == 0 else None)
-            for h in range(eff_H)
-        ]
+        cand_layers = self._candidate_layers(fw, eff_H, exclude_first_step)
         filter_time_ms = (time.perf_counter() - t_f0) * 1000.0
 
         # 阶段 2：逆向 DP 求解
@@ -193,14 +177,14 @@ class MarginDPPlanner:
         # 开启余量时附带轻微切换迟滞保护，呼应第 16 页“余量抑制反复横跳”
         ho_penalty = self.beta * (5.2 if self.use_margin else 3.2)
 
-        V_layers: List[np.ndarray] = [np.zeros(len(c), dtype=np.float64) for c in cand_layers]
-        R_layers: List[np.ndarray] = [np.zeros(len(c), dtype=np.float64) for c in cand_layers]
-        next_ptr: List[np.ndarray] = [np.full(len(c), -1, dtype=np.int32) for c in cand_layers]
+        # 每层仅保留 K 个候选，逐项递推使用双精度 Python float。
+        V_layers = [[0.0] * len(c) for c in cand_layers]
+        R_layers = [[0.0] * len(c) for c in cand_layers]
+        next_ptr = [[-1] * len(c) for c in cand_layers]
 
         # 末层初始化
         last_h = eff_H - 1
-        for i, s in enumerate(cand_layers[last_h]):
-            si = int(s)
+        for i, si in enumerate(cand_layers[last_h]):
             base_c = self._node_stage_cost(fw, last_h, si)
             o_p = min(float(fw.pred_outage[last_h, si]), 0.995)
             base_r = -math.log(max(1.0 - o_p, 1e-4))
@@ -221,8 +205,7 @@ class MarginDPPlanner:
             v_nxt = V_layers[h + 1]
             r_nxt = R_layers[h + 1]
 
-            for i, u in enumerate(c_cur):
-                ui = int(u)
+            for i, ui in enumerate(c_cur):
                 u_cost = self._node_stage_cost(fw, h, ui)
                 o_u = min(float(fw.pred_outage[h, ui]), 0.995)
                 u_risk = -math.log(max(1.0 - o_u, 1e-4))
@@ -231,8 +214,7 @@ class MarginDPPlanner:
                 best_j = 0
                 best_r = math.inf
 
-                for j, v in enumerate(c_nxt):
-                    vi = int(v)
+                for j, vi in enumerate(c_nxt):
                     sw_cost = 0.0 if ui == vi else ho_penalty
                     tot_r = u_risk + r_nxt[j]
                     # 机会约束风险预算检验（越界则显著加罚）
@@ -250,18 +232,17 @@ class MarginDPPlanner:
         # 缓存中间层价值函数，供后续步内事件触发时做增量重规划
         if not use_inc and H >= 8:
             mid = min(6, H - 1)
-            self._cached_tail_V = {int(s): float(V_layers[mid][i]) for i, s in enumerate(cand_layers[mid])}
-            self._cached_tail_risk = {int(s): float(R_layers[mid][i]) for i, s in enumerate(cand_layers[mid])}
+            self._cached_tail_V = dict(zip(cand_layers[mid], V_layers[mid]))
+            self._cached_tail_risk = dict(zip(cand_layers[mid], R_layers[mid]))
             self._cached_tail_tick = fw.start_tick
 
         # 第 0 步：从当前服务卫星 curr_sat 转移到 cand_layers[0]
         first_cands = cand_layers[0]
         scored_first: List[Tuple[float, int, int, float]] = []
-        for i, s in enumerate(first_cands):
-            si = int(s)
+        for i, si in enumerate(first_cands):
             sw0 = 0.0 if (curr_sat < 0 or si == curr_sat) else ho_penalty
-            tot_c = sw0 + float(V_layers[0][i])
-            tot_r = float(R_layers[0][i])
+            tot_c = sw0 + V_layers[0][i]
+            tot_r = R_layers[0][i]
             scored_first.append((tot_c, i, si, tot_r))
 
         scored_first.sort(key=lambda x: x[0])
@@ -270,8 +251,8 @@ class MarginDPPlanner:
             seq = []
             idx = start_idx
             for h in range(eff_H):
-                seq.append(int(cand_layers[h][idx]))
-                idx = int(next_ptr[h][idx])
+                seq.append(cand_layers[h][idx])
+                idx = next_ptr[h][idx]
                 if idx < 0:
                     break
             return seq
