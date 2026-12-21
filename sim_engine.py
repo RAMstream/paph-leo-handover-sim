@@ -119,13 +119,20 @@ def run_simulation(policy: BasePolicy, env: NetworkEnvironment, cfg: Dict) -> Si
         sat_snr = float(env.effective_snr_db[tick, curr_sat])
         sat_delay = float(env.e2e_delay_ms[tick, curr_sat])
 
-        # 业务流推进（L4 业务降级保护关键信令）
+        # 业务流推进（L4 业务降级保护关键信令，硬故障/失锁/断出口/整拍切换中断不可抢救）
+        hard_disconnect = bool(
+            env.hard_fault_mask[tick, curr_sat]
+            or (env.orbit.elevation_deg[tick, curr_sat] < env.min_elev_deg)
+            or (not env.orbit.gw_reachable[tick, curr_sat])
+            or (ho_hit_s >= dt_sim * 0.8)
+        )
         traffic.step(
             link_up=link_up,
             degraded_l4=res.degrade_traffic,
             sat_load=sat_load,
             snr_db=sat_snr,
             snr_th_db=env.snr_threshold_db,
+            hard_disconnect=hard_disconnect,
         )
 
         if link_up:

@@ -42,48 +42,72 @@ class FallbackLadder:
         backup_sat: Optional[int],
         env: NetworkEnvironment,
         primary_failed: bool = False,
+        failed_sats: Optional[set[int]] = None,
     ) -> FallbackDecision:
-        """根据当前链路与主/备候选状态，按 L1 → L2 → L3 → L4 阶梯给出执行动作。"""
+        """根据当前服务星观测与主/备候选状态，按 L1 → L2 → L3 → L4 阶梯给出执行动作。
+        严格因果：不对未尝试连接的非服务星偷看硬故障掩码、真实 SNR 或真实瞬时负载。
+        """
         if not self.enable_fallback:
             self.level_ticks["L1"] += 1
             return FallbackDecision("L1", primary_sat, False, "未开启兜底阶梯，直行主序列")
 
-        # 1. L1：主序列目标健康可用且未刚发生确认失败
-        if not primary_failed and primary_sat >= 0:
-            if primary_sat == curr_sat or env.is_sat_healthy_for_confirm(tick, primary_sat):
-                degraded = env.is_link_degraded(tick, primary_sat)
-                if degraded:
-                    self.level_ticks["L4"] += 1
-                    return FallbackDecision("L4", primary_sat, True, "主序列链路降质，启用 L4 业务降级")
+        blocked = set(failed_sats) if failed_sats is not None else set()
+        n_sats = len(env.orbit.sat_ids)
+
+        def _geo_reachable(sat_idx: int) -> bool:
+            return (
+                0 <= sat_idx < n_sats
+                and bool(env.orbit.elevation_deg[tick, sat_idx] >= env.min_elev_deg)
+                and bool(env.orbit.gw_reachable[tick, sat_idx])
+            )
+
+        # 1. L1：主序列目标几何可达且不在已失败隔离集中
+        if not primary_failed and primary_sat >= 0 and primary_sat not in blocked and _geo_reachable(primary_sat):
+            if primary_sat == curr_sat:
+                # 当前服务星自身状态属于因果可知观测
+                if not env.link_outage_raw[tick, curr_sat]:
+                    if env.is_link_degraded(tick, curr_sat):
+                        self.level_ticks["L4"] += 1
+                        return FallbackDecision("L4", curr_sat, True, "主序列链路降质，启用 L4 业务降级")
+                    self.level_ticks["L1"] += 1
+                    return FallbackDecision("L1", curr_sat, False, "主序列正常执行")
+            else:
+                # 目标星是否健康由 HandoverFSM 真实执行 MBB 握手确认与失败回退
                 self.level_ticks["L1"] += 1
-                return FallbackDecision("L1", primary_sat, False, "主序列正常执行")
+                return FallbackDecision("L1", primary_sat, False, "主序列发起执行")
 
-        # 2. L2：启用随规划同步产出的备份候选
-        if backup_sat is not None and backup_sat >= 0 and backup_sat != primary_sat:
-            if env.is_sat_healthy_for_confirm(tick, backup_sat):
-                self.level_ticks["L2"] += 1
-                return FallbackDecision("L2", backup_sat, False, "主序列受阻，立即启用 L2 备份候选")
+        # 2. L2：启用随规划同步产出的备份候选（仅检查几何可达与已知失败集）
+        if (
+            backup_sat is not None
+            and backup_sat >= 0
+            and backup_sat != primary_sat
+            and backup_sat not in blocked
+            and _geo_reachable(backup_sat)
+        ):
+            self.level_ticks["L2"] += 1
+            return FallbackDecision("L2", backup_sat, False, "主序列受阻，立即启用 L2 备份候选")
 
-        # 3. L3：保持当前星（暂不切换，接受降质以维持连续服务）
-        curr_visible = (
+        # 3. L3：保持当前星（仅依赖当前服务星自身因果状态，接受降质以维持连续服务）
+        curr_ok = (
             curr_sat >= 0
-            and env.orbit.elevation_deg[tick, curr_sat] >= env.min_elev_deg
-            and env.orbit.gw_reachable[tick, curr_sat]
-            and not env.hard_fault_mask[tick, curr_sat]
+            and _geo_reachable(curr_sat)
+            and not env.link_outage_raw[tick, curr_sat]
         )
-        if curr_visible:
+        if curr_ok:
             if env.is_link_degraded(tick, curr_sat):
                 self.level_ticks["L4"] += 1
                 return FallbackDecision("L4", curr_sat, True, "保持当前星并启用 L4 业务降级保关键信令")
             self.level_ticks["L3"] += 1
             return FallbackDecision("L3", curr_sat, False, "主备不可靠，L3 保持当前星等待重规划")
 
-        # 4. L4：极端场景——所有优选均受阻，选取当下仰角最高的可达星并强制 L4 业务降级
+        # 4. L4：极端场景——所有优选均受阻，排除已知失败星后选取当下仰角最高的可达星并强制 L4 业务降级
         vis = np.where((env.orbit.elevation_deg[tick] >= env.min_elev_deg) & env.orbit.gw_reachable[tick])[0]
         if len(vis) > 0:
-            # 避开已确认硬故障星
-            healthy = [int(s) for s in vis if not env.hard_fault_mask[tick, s]]
-            pool = healthy if healthy else [int(s) for s in vis]
+            exclude = set(blocked)
+            if curr_sat >= 0 and env.link_outage_raw[tick, curr_sat]:
+                exclude.add(curr_sat)
+            filtered = [int(s) for s in vis if int(s) not in exclude]
+            pool = filtered if filtered else [int(s) for s in vis]
             best_emergency = max(pool, key=lambda s: float(env.orbit.elevation_deg[tick, s]))
         else:
             best_emergency = primary_sat if primary_sat >= 0 else curr_sat

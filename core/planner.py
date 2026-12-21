@@ -85,10 +85,13 @@ class MarginDPPlanner:
         self.chance_epsilon = chance_epsilon
         self.use_margin = use_margin
 
-        # 缓存上一次尾部 DP 值函数，供增量更新复用（呼应第 11、14 页）
-        self._cached_tail_V: Optional[Dict[int, float]] = None
-        self._cached_tail_risk: Optional[Dict[int, float]] = None
-        self._cached_tail_tick: int = -1
+        # 缓存上一次全量规划的各层物理时刻与价值函数，供增量更新严格对齐复用
+        self._cached_layer_ticks: Optional[List[int]] = None
+        self._cached_cand_layers: Optional[List[List[int]]] = None
+        self._cached_V_layers: Optional[List[List[float]]] = None
+        self._cached_R_layers: Optional[List[List[float]]] = None
+        self._cached_use_margin: Optional[bool] = None
+        self._cached_risk_budget: Optional[float] = None
 
     def _node_stage_cost(self, fw: ForecastWindow, h_idx: int, sat_idx: int) -> float:
         """计算单时间层、单卫星的节点代价（不含切换项 β·q_t）。"""
@@ -154,13 +157,34 @@ class MarginDPPlanner:
         """
         H = fw.horizon_H
 
-        # 判断是否可启用增量更新（仅重算前 L_inc 层）
-        use_inc = (
+        risk_budget = -math.log(max(1.0 - self.chance_epsilon, 1e-4))
+        # 机会约束违约惩罚权重（仅 use_margin=True 时生效）
+        chance_penalty_w = 12.0 if self.use_margin else 0.0
+        # 切换代价保持消融对照一致，避免将“余量”与“高切换迟滞”混杂
+        ho_penalty = self.beta * 4.5
+
+        # 判断是否可启用增量更新：新窗口第 eff_H 层物理时刻须与缓存中某一层对齐
+        seam_k: Optional[int] = None
+        if (
             incremental_layers is not None
             and 1 <= incremental_layers < H
-            and self._cached_tail_V is not None
-            and abs(fw.start_tick - self._cached_tail_tick) <= fw.step_ticks * 2
-        )
+            and self._cached_layer_ticks is not None
+            and self._cached_cand_layers is not None
+            and self._cached_V_layers is not None
+            and self._cached_R_layers is not None
+            and self._cached_use_margin == self.use_margin
+            and self._cached_risk_budget is not None
+            and abs(self._cached_risk_budget - risk_budget) <= 1e-9
+        ):
+            seam_tick = fw.start_tick + (incremental_layers + 1) * fw.step_ticks
+            best_diff = fw.step_ticks // 2 + 1
+            for k, ct in enumerate(self._cached_layer_ticks):
+                diff = abs(ct - seam_tick)
+                if diff <= fw.step_ticks // 2 and diff < best_diff:
+                    best_diff = diff
+                    seam_k = k
+
+        use_inc = seam_k is not None
         eff_H = incremental_layers if use_inc else H
 
         # 阶段 1：逐层候选筛选
@@ -170,32 +194,36 @@ class MarginDPPlanner:
 
         # 阶段 2：逆向 DP 求解
         t_d0 = time.perf_counter()
-        risk_budget = -math.log(max(1.0 - self.chance_epsilon, 1e-4))
-        # 机会约束违约惩罚权重（仅 use_margin=True 时生效）
-        chance_penalty_w = 12.0 if self.use_margin else 0.0
-        # 多步窗口下切换代价与窗口长度对齐，抑制因短期微小波动引发的乒乓切换；
-        # 开启余量时附带轻微切换迟滞保护，呼应第 16 页“余量抑制反复横跳”
-        ho_penalty = self.beta * (5.2 if self.use_margin else 3.2)
 
         # 每层仅保留 K 个候选，逐项递推使用双精度 Python float。
         V_layers = [[0.0] * len(c) for c in cand_layers]
         R_layers = [[0.0] * len(c) for c in cand_layers]
         next_ptr = [[-1] * len(c) for c in cand_layers]
 
-        # 末层初始化
+        # 末层初始化（使用增量违约惩罚 delta_excess，整条路径风险惩罚仅计一次）
         last_h = eff_H - 1
         for i, si in enumerate(cand_layers[last_h]):
             base_c = self._node_stage_cost(fw, last_h, si)
             o_p = min(float(fw.pred_outage[last_h, si]), 0.995)
             base_r = -math.log(max(1.0 - o_p, 1e-4))
-            if use_inc and self._cached_tail_V is not None:
-                # 衔接缓存的远端价值函数
-                tail_v = self._cached_tail_V.get(si, min(self._cached_tail_V.values()) + ho_penalty)
-                tail_r = self._cached_tail_risk.get(si, min(self._cached_tail_risk.values()))
-                V_layers[last_h][i] = base_c + tail_v
-                R_layers[last_h][i] = base_r + tail_r
+            if use_inc and seam_k is not None:
+                tail_cands = self._cached_cand_layers[seam_k]
+                tail_V = self._cached_V_layers[seam_k]
+                tail_R = self._cached_R_layers[seam_k]
+                best_val = math.inf
+                best_r = math.inf
+                for tj, tv, tr in zip(tail_cands, tail_V, tail_R):
+                    sw_cost = 0.0 if si == tj else ho_penalty
+                    tot_r = base_r + tr
+                    delta_excess = max(0.0, tot_r - risk_budget) - max(0.0, tr - risk_budget)
+                    val = base_c + sw_cost + tv + chance_penalty_w * delta_excess
+                    if val < best_val:
+                        best_val = val
+                        best_r = tot_r
+                V_layers[last_h][i] = best_val
+                R_layers[last_h][i] = best_r
             else:
-                V_layers[last_h][i] = base_c
+                V_layers[last_h][i] = base_c + chance_penalty_w * max(0.0, base_r - risk_budget)
                 R_layers[last_h][i] = base_r
 
         # 逆向递推 h = eff_H - 2 ... 0
@@ -217,9 +245,9 @@ class MarginDPPlanner:
                 for j, vi in enumerate(c_nxt):
                     sw_cost = 0.0 if ui == vi else ho_penalty
                     tot_r = u_risk + r_nxt[j]
-                    # 机会约束风险预算检验（越界则显著加罚）
-                    excess = max(0.0, tot_r - risk_budget)
-                    val = u_cost + sw_cost + v_nxt[j] + chance_penalty_w * excess
+                    # 增量机会约束惩罚，伸缩求和后全路径仅惩罚一次 chance_penalty_w * max(0, total_risk - budget)
+                    delta_excess = max(0.0, tot_r - risk_budget) - max(0.0, r_nxt[j] - risk_budget)
+                    val = u_cost + sw_cost + v_nxt[j] + chance_penalty_w * delta_excess
                     if val < best_val:
                         best_val = val
                         best_j = j
@@ -229,12 +257,14 @@ class MarginDPPlanner:
                 R_layers[h][i] = best_r
                 next_ptr[h][i] = best_j
 
-        # 缓存中间层价值函数，供后续步内事件触发时做增量重规划
-        if not use_inc and H >= 8:
-            mid = min(6, H - 1)
-            self._cached_tail_V = dict(zip(cand_layers[mid], V_layers[mid]))
-            self._cached_tail_risk = dict(zip(cand_layers[mid], R_layers[mid]))
-            self._cached_tail_tick = fw.start_tick
+        # 缓存本次全量规划各层的物理时刻与价值函数，供后续步内事件触发时严格对齐复用
+        if not use_inc and H >= 2:
+            self._cached_layer_ticks = [fw.start_tick + (h + 1) * fw.step_ticks for h in range(H)]
+            self._cached_cand_layers = cand_layers
+            self._cached_V_layers = V_layers
+            self._cached_R_layers = R_layers
+            self._cached_use_margin = self.use_margin
+            self._cached_risk_budget = risk_budget
 
         # 第 0 步：从当前服务卫星 curr_sat 转移到 cand_layers[0]
         first_cands = cand_layers[0]

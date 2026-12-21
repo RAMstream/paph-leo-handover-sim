@@ -29,7 +29,7 @@ EARTH_RADIUS_KM = 6371.0
 MU_EARTH = 398600.4418  # km^3 / s^2
 OMEGA_EARTH = 7.2921159e-5  # rad / s
 SPEED_OF_LIGHT_KM_S = 299792.458
-_CACHE_VERSION = 1
+_CACHE_VERSION = 2
 
 
 def _trace_digest(key: str, arrays: Dict[str, np.ndarray]) -> str:
@@ -190,6 +190,18 @@ def _propagate_walker_delta(
     return sat_ecef, sat_ids, np.array(plane_idx, dtype=np.int32)
 
 
+def _gmst_rad(jd_ut1: float) -> float:
+    """标准 IAU-82 格林尼治平恒星时（弧度），用于 TEME -> ECEF 旋转。"""
+    t_ut1 = (jd_ut1 - 2451545.0) / 36525.0
+    gmst_sec = (
+        67310.54841
+        + (876600.0 * 3600.0 + 8640184.812866) * t_ut1
+        + 0.093104 * (t_ut1 ** 2)
+        - 6.2e-6 * (t_ut1 ** 3)
+    )
+    return math.radians((gmst_sec % 86400.0) / 240.0)
+
+
 def _propagate_tle_sgp4(
     tle_data: bytes,
     times_s: np.ndarray,
@@ -201,7 +213,7 @@ def _propagate_tle_sgp4(
     需要安装 `pip install sgp4`。
     """
     try:
-        from sgp4.api import Satrec, jday
+        from sgp4.api import Satrec
     except ImportError as exc:
         raise RuntimeError(
             "使用 TLE 模式需要安装 sgp4 库：请运行 `pip install sgp4`，或将配置改为 mode: synthetic。"
@@ -223,8 +235,11 @@ def _propagate_tle_sgp4(
     if not sats:
         raise ValueError("未能从指定的星历文件解析出有效 TLE 数据。")
 
-    # 基准历元：2026-06-01 00:00:00 UTC
-    jd0, fr0 = jday(2026, 6, 1, 0, 0, 0.0)
+    # 基准历元取解析星历历元中位数，避免硬编码历元导致跨月外推失真
+    epochs = [sat.jdsatepoch + sat.jdsatepochF for sat in sats]
+    jd_med = float(np.median(epochs))
+    jd0 = math.floor(jd_med)
+    fr0 = jd_med - jd0
     T = len(times_s)
     N = len(sats)
     sat_ecef = np.zeros((T, N, 3), dtype=np.float64)
@@ -232,7 +247,7 @@ def _propagate_tle_sgp4(
     for ti, ts in enumerate(times_s):
         t_sec = ts + time_offset_s
         fr = fr0 + t_sec / 86400.0
-        gmst = OMEGA_EARTH * t_sec
+        gmst = _gmst_rad(jd0 + fr)
         cos_g, sin_g = math.cos(gmst), math.sin(gmst)
         for si, sat in enumerate(sats):
             e, r_teme, _ = sat.sgp4(jd0, fr)
@@ -242,7 +257,8 @@ def _propagate_tle_sgp4(
                 sat_ecef[ti, si, 1] = -x * sin_g + y * cos_g
                 sat_ecef[ti, si, 2] = z
             else:
-                sat_ecef[ti, si, :] = [EARTH_RADIUS_KM + 550.0, 0.0, 0.0]
+                # 传播失败时置地心，对全球所有地面站仰角恒为 -90°（不可见）
+                sat_ecef[ti, si, :] = [0.0, 0.0, 0.0]
 
     plane_idx = np.arange(N, dtype=np.int32) % 24
     return sat_ecef, sat_ids, plane_idx

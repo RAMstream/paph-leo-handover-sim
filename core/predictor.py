@@ -63,14 +63,21 @@ class RollingPredictor:
         self.prior_mean = np.clip(env.base_mean_load - env.pred_bias_drift, 0.08, 0.85).astype(np.float32)
         self.phi = float(env.ar1_phi)
         self.base_sigma = float(env.ar1_sigma_step)
+        # 微步长 AR(1) 参数与规划周期尺度的方差换算系数（避免 0.5s 与 5s 时间尺度混用）
+        self.phi_sim = float(self.phi ** (self.dt_sim / self.dt_plan))
+        self._var_sim_to_plan = float((1.0 - self.phi ** 2) / max(1.0 - self.phi_sim ** 2, 1e-6))
 
         # 在线滚动校准状态
         self.bias_est = np.zeros(N, dtype=np.float32)          # 逐星负载偏差估计 b_s
         self.global_bias = 0.0                                 # 全局偏差估计（缓解新星冷启动）
+        init_var_sim = (self.base_sigma ** 2) / self._var_sim_to_plan
+        self.var_sim_est = np.full(N, init_var_sim, dtype=np.float32)
         self.var_est = np.full(N, self.base_sigma ** 2, dtype=np.float32)
         self.obs_count = np.zeros(N, dtype=np.int32)
         self.last_obs_load = self.prior_mean.copy()
         self.last_pred_one_step = self.prior_mean.copy()
+        self._plan_anchor_tick: Optional[int] = None
+        self._plan_anchor_load: Optional[np.ndarray] = None
 
         # 短期异常风险记忆（如某星刚发生雨衰/硬故障/确认失败，按时间衰减）
         self.anomaly_risk = np.zeros(N, dtype=np.float32)
@@ -96,29 +103,38 @@ class RollingPredictor:
         vis_mask = self.orbit.elevation_deg[tick] >= (self.env.min_elev_deg - 3.0)
         obs_load = self.env.true_load[tick]
 
-        # 计算与上一次单步预测的残差
+        # 在覆盖 last_pred_one_step 之前计算真实微步预测残差
         residual = obs_load - self.last_pred_one_step
+        mean_err = obs_load - self.prior_mean
 
         if self.enable_calibration:
-            alpha = self.ewma_alpha
+            alpha_v = self.ewma_alpha
+            alpha_b = min(self.ewma_alpha * (self.dt_sim / self.dt_plan), self.ewma_alpha)
             idx = np.where(vis_mask)[0]
             if len(idx) > 0:
-                self.bias_est[idx] = (1.0 - alpha) * self.bias_est[idx] + alpha * residual[idx]
-                err_sq = (residual[idx] - self.bias_est[idx]) ** 2
+                self.bias_est[idx] = (1.0 - alpha_b) * self.bias_est[idx] + alpha_b * mean_err[idx]
+                err_sq = residual[idx] ** 2
+                min_var_sim = ((0.4 * self.base_sigma) ** 2) / self._var_sim_to_plan
+                max_var_sim = (0.28 ** 2) / self._var_sim_to_plan
+                self.var_sim_est[idx] = np.clip(
+                    (1.0 - alpha_v) * self.var_sim_est[idx] + alpha_v * err_sq,
+                    min_var_sim,
+                    max_var_sim,
+                )
                 self.var_est[idx] = np.clip(
-                    (1.0 - alpha) * self.var_est[idx] + alpha * err_sq,
+                    self.var_sim_est[idx] * self._var_sim_to_plan,
                     (0.4 * self.base_sigma) ** 2,
                     0.28 ** 2,
                 )
                 self.obs_count[idx] += 1
-                self.global_bias = (1.0 - 0.15) * self.global_bias + 0.15 * float(np.mean(residual[idx]))
+                self.global_bias = (1.0 - 0.10) * self.global_bias + 0.10 * float(np.mean(mean_err[idx]))
 
         self.last_obs_load = np.where(vis_mask, obs_load, self.last_obs_load)
 
-        # 更新下一次一步预测基准（供下个监控步比对残差）
+        # 更新下一次微步长一步预测基准（供下个监控步比对真实残差）
         calib_mu = self._calibrated_mean()
         self.last_pred_one_step = np.clip(
-            calib_mu + self.phi * (self.last_obs_load - calib_mu),
+            calib_mu + self.phi_sim * (self.last_obs_load - calib_mu),
             0.05,
             0.98,
         )
@@ -133,11 +149,28 @@ class RollingPredictor:
         if failed_sat is not None and 0 <= failed_sat < len(self.anomaly_risk):
             self.anomaly_risk[failed_sat] = 0.92
 
-        # 输出服务星当前偏差与对应不确定度，供机制四软触发判定
+        # 输出服务星当前真实预测偏差与对应不确定度，供机制四软触发判定
         info = {"serving_residual": 0.0, "serving_sigma": self.base_sigma, "serving_load": 0.0}
         if serving_sat is not None and 0 <= serving_sat < len(obs_load):
-            info["serving_residual"] = float(obs_load[serving_sat] - self.last_pred_one_step[serving_sat])
-            info["serving_sigma"] = float(math.sqrt(self.var_est[serving_sat]))
+            if (
+                self._plan_anchor_tick is not None
+                and self._plan_anchor_load is not None
+                and tick > self._plan_anchor_tick
+            ):
+                steps_elapsed = (tick - self._plan_anchor_tick) * self.dt_sim / self.dt_plan
+                phi_e = self.phi ** steps_elapsed
+                mu_s = float(calib_mu[serving_sat])
+                anchor_pred = float(
+                    np.clip(mu_s + phi_e * (float(self._plan_anchor_load[serving_sat]) - mu_s), 0.05, 0.98)
+                )
+                denom = max(1.0 - self.phi ** 2, 1e-6)
+                var_scale_e = math.sqrt(max(0.0, (1.0 - self.phi ** (2.0 * steps_elapsed)) / denom))
+                anchor_sigma = float(np.clip(math.sqrt(float(self.var_est[serving_sat])) * var_scale_e, 0.03, 0.35))
+                info["serving_residual"] = float(obs_load[serving_sat] - anchor_pred)
+                info["serving_sigma"] = anchor_sigma
+            else:
+                info["serving_residual"] = float(residual[serving_sat])
+                info["serving_sigma"] = float(math.sqrt(float(self.var_sim_est[serving_sat])))
             info["serving_load"] = float(obs_load[serving_sat])
         return info
 
@@ -165,6 +198,9 @@ class RollingPredictor:
         calib_mu = self._calibrated_mean()
         vis_now = self.orbit.elevation_deg[tick] >= (self.env.min_elev_deg - 3.0)
         cur_load = np.where(vis_now, self.env.true_load[tick], calib_mu)
+        # 记录本次规划锚点，供后续微步长软触发计算多步外推偏差
+        self._plan_anchor_tick = tick
+        self._plan_anchor_load = cur_load.copy()
         cold_factor = np.where(self.obs_count < 4, 1.35, 1.0).astype(np.float32)
         sigma_step = np.sqrt(self.var_est) * cold_factor
 

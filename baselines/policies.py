@@ -177,8 +177,12 @@ class WeightedMyopicPolicy(BasePolicy):
                     si = int(s)
                     d_norm = min(float(self.env.e2e_delay_ms[tick, si]) / 90.0, 2.5)
                     l_val = float(self.env.true_load[tick, si])
-                    # 当下瞬时风险只看当前是否超低仰角或严重拥塞
-                    o_now = 1.0 if self.env.link_outage_raw[tick, si] else (0.15 if l_val > 0.85 else 0.02)
+                    # 当下瞬时风险：非服务星不偷看真实中断掩码，仅按公开负载与仰角估算
+                    if si == curr_sat:
+                        o_now = 1.0 if self.env.link_outage_raw[tick, si] else (0.15 if l_val > 0.85 else 0.02)
+                    else:
+                        el_si = float(self.env.orbit.elevation_deg[tick, si])
+                        o_now = 0.15 if l_val > 0.85 else (0.10 if el_si < self.min_elev_deg + 3.0 else 0.02)
                     sw = 0.0 if si == curr_sat else self.beta
                     cost = self.alpha * d_norm + sw + self.gamma * l_val + self.delta * o_now
                     if cost < best_c:
@@ -266,18 +270,56 @@ class PAPHPolicy(BasePolicy):
 
         self.last_plan: Optional[PlanResult] = None
         self.recent_failed_sats: Dict[int, int] = {}  # sat_idx -> 解除隔离 tick
+        self._init_plan_at_zero: Optional[tuple[PlanResult, float]] = None
 
     def initial_sat(self) -> int:
-        # 初始接入即运行一次带余量规划，避免冷启动落在边缘差星上
+        # 初始接入即运行一次带余量规划，避免冷启动落在边缘差星上；结果供 tick=0 复用避免重复校准与规划
+        t_u0 = time.perf_counter()
         self.predictor.observe_and_calibrate(0)
         fw = self.predictor.forecast(0, self.H)
+        update_forecast_ms = (time.perf_counter() - t_u0) * 1000.0
         plan = self.planner.solve(fw, curr_sat=-1)
         self.last_plan = plan
+        self._init_plan_at_zero = (plan, update_forecast_ms)
+        self.monitor.last_replan_tick = 0
+        self.replan_count = 1
         return plan.primary_sat
 
     def step(self, tick: int, curr_sat: int, prev_link_outage: bool) -> PolicyStepResult:
         # 清理已过期的失败隔离记录
         self.recent_failed_sats = {s: exp for s, exp in self.recent_failed_sats.items() if exp > tick}
+
+        # tick=0 直接消费 initial_sat() 已完成的观测与规划，避免重复校准和重复全量规划
+        if tick == 0 and self._init_plan_at_zero is not None:
+            init_plan, init_uf_ms = self._init_plan_at_zero
+            self._init_plan_at_zero = None
+            pending_ho = self.fsm.tick_pending(curr_sat, tick, self.env)
+            active_sat = pending_ho.active_sat
+            curr_outage_now = bool(self.env.link_outage_raw[tick, active_sat])
+            fb = self.fallback.resolve(
+                tick=tick,
+                curr_sat=active_sat,
+                primary_sat=init_plan.primary_sat,
+                backup_sat=init_plan.backup_sat,
+                env=self.env,
+                primary_failed=False,
+                failed_sats=set(self.recent_failed_sats.keys()) | ({active_sat} if curr_outage_now else set()),
+            )
+            if fb.target_sat != active_sat:
+                ho_out = self.fsm.request_handover(active_sat, fb.target_sat, tick, self.env)
+            else:
+                ho_out = pending_ho
+            return PolicyStepResult(
+                active_sat=ho_out.active_sat,
+                ho_outcome=ho_out,
+                fallback_level=fb.level,
+                degrade_traffic=fb.degrade_traffic,
+                trigger_type="PERIODIC",
+                update_forecast_ms=init_uf_ms,
+                filter_ms=init_plan.filter_time_ms,
+                dp_ms=init_plan.dp_time_ms,
+                signaling_ms=ho_out.signaling_ms,
+            )
 
         # 1. 若有正在进行的 Make-before-break 确认流程，先推进一拍
         pending_ho = self.fsm.tick_pending(curr_sat, tick, self.env)
@@ -366,6 +408,7 @@ class PAPHPolicy(BasePolicy):
             backup_sat=b_sat,
             env=self.env,
             primary_failed=primary_failed_flag,
+            failed_sats=set(self.recent_failed_sats.keys()) | ({active_sat} if curr_outage_now else set()),
         )
 
         # 5. 机制三：执行层发起切换（Make-before-break 或对照 BBM）

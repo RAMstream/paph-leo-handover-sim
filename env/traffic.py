@@ -49,6 +49,7 @@ class DualPriorityTrafficModel:
         sat_load: float,
         snr_db: float,
         snr_th_db: float,
+        hard_disconnect: bool = False,
     ) -> None:
         """
         每个仿真微步长产生 1 个关键信令包和 3 个普通数据包。
@@ -62,7 +63,7 @@ class DualPriorityTrafficModel:
         if not link_up:
             # 即使常规高速率解调失败，若处于 L4 降级且 SNR 仍在低阶保底编码门限内（th - 1.5 dB）
             # 且未发生硬件断连，可抢救性送出窄带信令
-            if degraded_l4 and snr_db >= (snr_th_db - 1.5) and sat_load < 0.97:
+            if degraded_l4 and not hard_disconnect and snr_db >= (snr_th_db - 1.5) and sat_load < 0.97:
                 self.stats.critical_sent += crit_gen
             else:
                 self.stats.critical_dropped += crit_gen

@@ -7,14 +7,19 @@
 from dataclasses import replace
 import math
 from pathlib import Path
+import sys
+import types
 import unittest
+from unittest.mock import patch
 import yaml
 import numpy as np
 
+from baselines.policies import PAPHPolicy
 from core.planner import MarginDPPlanner, compute_ahp_weights
 from core.predictor import RollingPredictor
 from env.channel_load import build_environment
-from env.orbit import build_orbit_trace
+from env.orbit import _gmst_rad, _propagate_tle_sgp4, build_orbit_trace
+from env.traffic import DualPriorityTrafficModel
 from exec_layer.fallback import FallbackLadder
 from exec_layer.handover_fsm import HandoverFSM
 
@@ -145,6 +150,124 @@ class TestPAPHCore(unittest.TestCase):
             )
             self.assertEqual(dec.level, "L2")
             self.assertEqual(dec.target_sat, int(vis[2]))
+
+    def test_fallback_does_not_peek_unattempted_target_fault(self) -> None:
+        fb = FallbackLadder(enable_fallback=True)
+        vis = np.where((self.orbit.elevation_deg[0] >= 30.0) & self.orbit.gw_reachable[0])[0]
+        self.assertGreaterEqual(len(vis), 3)
+        s_curr, s_primary, s_backup = int(vis[0]), int(vis[1]), int(vis[2])
+        orig = bool(self.env.hard_fault_mask[0, s_primary])
+        self.env.hard_fault_mask[0, s_primary] = True
+        try:
+            # 未进入 failed_sats 时，不应偷看非服务星 hard_fault_mask 跳过 L1
+            dec = fb.resolve(0, s_curr, s_primary, s_backup, self.env, primary_failed=False)
+            self.assertEqual(dec.level, "L1")
+            self.assertEqual(dec.target_sat, s_primary)
+            # 确认失败加入 failed_sats 后才切到 L2 备份
+            dec2 = fb.resolve(0, s_curr, s_primary, s_backup, self.env, primary_failed=False, failed_sats={s_primary})
+            self.assertEqual(dec2.level, "L2")
+            self.assertEqual(dec2.target_sat, s_backup)
+        finally:
+            self.env.hard_fault_mask[0, s_primary] = orig
+
+    def test_traffic_l4_drops_critical_on_hard_disconnect(self) -> None:
+        traffic = DualPriorityTrafficModel(max_queue_packets=80)
+        traffic.step(link_up=False, degraded_l4=True, sat_load=0.5, snr_db=12.0, snr_th_db=5.5, hard_disconnect=True)
+        self.assertEqual(traffic.stats.critical_dropped, 1)
+        self.assertEqual(traffic.stats.critical_sent, 0)
+        # 无硬断连且满足低阶保底编码门限时允许抢救窄带信令
+        traffic.step(link_up=False, degraded_l4=True, sat_load=0.5, snr_db=4.5, snr_th_db=5.5, hard_disconnect=False)
+        self.assertEqual(traffic.stats.critical_sent, 1)
+
+    def test_predictor_returns_pre_update_residual_and_consistent_scale(self) -> None:
+        pred = RollingPredictor(self.env, dt_plan=5.0)
+        self.assertAlmostEqual(pred.phi_sim, pred.phi ** (pred.dt_sim / pred.dt_plan), places=6)
+        sat = int(np.argmax(self.orbit.elevation_deg[0]))
+        expected_res = float(self.env.true_load[0, sat] - pred.last_pred_one_step[sat])
+        info = pred.observe_and_calibrate(0, serving_sat=sat)
+        self.assertAlmostEqual(info["serving_residual"], expected_res, places=6)
+        # forecast() 建立锚点后，后续微步长应基于锚点输出多步外推偏差
+        pred.forecast(0, horizon_H=4)
+        self.assertEqual(pred._plan_anchor_tick, 0)
+        info_next = pred.observe_and_calibrate(1, serving_sat=sat)
+        self.assertGreater(info_next["serving_sigma"], 0.0)
+
+    def test_planner_chance_penalty_not_double_counted_and_incremental_alignment(self) -> None:
+        pred = RollingPredictor(self.env, dt_plan=5.0)
+        pred.observe_and_calibrate(0)
+        fw0 = pred.forecast(0, horizon_H=8)
+        fw0.elev_deg.fill(45.0)
+        fw0.gw_reachable.fill(True)
+        fw0.rem_vis_sec.fill(100.0)
+        fw0.pred_load.fill(0.3)
+        fw0.sigma_load.fill(0.05)
+        fw0.pred_delay_ms.fill(20.0)
+        fw0.pred_outage.fill(0.05)
+        fw0.sigma_outage.fill(0.01)
+
+        p_margin = MarginDPPlanner(25.0, 4, self.cfg["paph"]["ahp_pairwise"], chance_epsilon=0.08, use_margin=True)
+        res = p_margin.solve(fw0, curr_sat=-1)
+        # 手算单次违约惩罚：总风险 R = 8 * (-ln(0.95))
+        total_r = 8 * (-math.log(0.95))
+        budget = -math.log(0.92)
+        stage_c = p_margin._node_stage_cost(fw0, 0, res.primary_sat)
+        expected_cost = 8 * stage_c + 12.0 * max(0.0, total_r - budget)
+        self.assertAlmostEqual(res.primary_cost, expected_cost, places=5)
+
+        # 物理时刻严格对齐（前进 1 个规划步，seam_tick 与缓存层 tick 精确重合）时启用增量更新
+        fw_aligned = pred.forecast(fw0.step_ticks, horizon_H=8)
+        res_aligned = p_margin.solve(fw_aligned, curr_sat=res.primary_sat, incremental_layers=4)
+        self.assertTrue(res_aligned.is_incremental)
+
+        # 物理时刻超出缓存覆盖范围时应回退全量 DP
+        fw_out_of_range = pred.forecast(30, horizon_H=8)
+        res_unaligned = p_margin.solve(fw_out_of_range, curr_sat=res.primary_sat, incremental_layers=7)
+        self.assertFalse(res_unaligned.is_incremental)
+
+    def test_paph_policy_does_not_double_plan_at_tick_zero(self) -> None:
+        policy = PAPHPolicy(self.env, self.short_cfg)
+        with patch.object(policy.predictor, "observe_and_calibrate", wraps=policy.predictor.observe_and_calibrate) as obs, \
+             patch.object(policy.planner, "solve", wraps=policy.planner.solve) as slv:
+            sat0 = policy.initial_sat()
+            self.assertEqual(obs.call_count, 1)
+            self.assertEqual(slv.call_count, 1)
+            policy.step(0, sat0, prev_link_outage=False)
+            self.assertEqual(obs.call_count, 1)
+            self.assertEqual(slv.call_count, 1)
+            self.assertEqual(policy.replan_count, 1)
+
+    def test_tle_epoch_median_gmst_and_error_origin(self) -> None:
+        self.assertAlmostEqual(_gmst_rad(2451545.0), math.radians((67310.54841 % 86400.0) / 240.0), places=9)
+        seen_calls = []
+
+        class FakeSatrec:
+            def __init__(self, jd: float, fr: float, err: int):
+                self.jdsatepoch = jd
+                self.jdsatepochF = fr
+                self._err = err
+
+            @classmethod
+            def twoline2rv(cls, l1: str, l2: str):
+                if "ERR" in l1:
+                    return cls(2460000.0, 0.5, 1)
+                return cls(2460000.0, 0.5, 0)
+
+            def sgp4(self, jd: float, fr: float):
+                seen_calls.append((jd, fr))
+                return self._err, (7000.0, 0.0, 0.0), (0.0, 7.5, 0.0)
+
+        fake_api = types.ModuleType("sgp4.api")
+        fake_api.Satrec = FakeSatrec
+        fake_pkg = types.ModuleType("sgp4")
+        fake_pkg.api = fake_api
+        tle = b"SAT-OK\n1 00001U\n2 00001\nSAT-ERR\n1 00002U ERR\n2 00002\n"
+        with patch.dict(sys.modules, {"sgp4": fake_pkg, "sgp4.api": fake_api}):
+            ecef, ids, _ = _propagate_tle_sgp4(tle, np.array([0.0]), 0.0)
+        self.assertEqual(ids, ["SAT-OK", "SAT-ERR"])
+        self.assertEqual(seen_calls[0], (2460000, 0.5))
+        gmst = _gmst_rad(2460000.5)
+        np.testing.assert_allclose(ecef[0, 0], [7000.0 * math.cos(gmst), -7000.0 * math.sin(gmst), 0.0], atol=1e-6)
+        np.testing.assert_array_equal(ecef[0, 1], [0.0, 0.0, 0.0])
 
 
 if __name__ == "__main__":
